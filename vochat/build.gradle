@@ -12,29 +12,23 @@ repositories {
 }
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot:4.1.2'
-    implementation 'org.springframework.boot:spring-boot-starter-web:4.1.2'
-    implementation 'org.springframework.boot:spring-boot-starter-data-jpa:4.1.2'
-    implementation 'org.springframework.boot:spring-boot-starter-validation:4.1.2'
-    implementation 'org.springframework.boot:spring-boot-starter-flyway:4.1.2'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
 
-    compileOnly 'org.projectlombok:lombok:1.18.48'
-    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
 
     implementation 'org.flywaydb:flyway-database-postgresql'
 
-    implementation 'org.springframework.security:spring-security-crypto:7.1.2'
+    implementation 'org.springframework.security:spring-security-crypto'
 
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.23.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
 
-    runtimeOnly 'org.postgresql:postgresql:42.7.14'
+    runtimeOnly 'org.postgresql:postgresql'
 
-    testImplementation platform('org.junit:junit-bom:6.0.0')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-    testCompileOnly 'org.projectlombok:lombok:1.18.48'
-    testAnnotationProcessor 'org.projectlombok:lombok:1.18.48'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }
 
 test {
