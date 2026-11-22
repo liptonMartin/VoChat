@@ -27,7 +27,7 @@ tasks.withType<JavaCompile> {
 
 application {
     mainModule.set("com.lipton.vochat_client")
-    mainClass.set("com.lipton.vochat_client.HelloApplication")
+    mainClass.set("com.lipton.vochat_client.Application")
 }
 
 javafx {
@@ -36,6 +36,8 @@ javafx {
 }
 
 dependencies {
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+
     testImplementation("org.junit.jupiter:junit-jupiter-api:${junitVersion}")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${junitVersion}")
 }
