@@ -4,5 +4,4 @@ public record RegisterResponseDto(String userId, String username, String name, S
     public String toString() {
         return String.format("Пользователь (%s): username: %s, name: %s, surname: %s", userId, username, name, surname);
     }
-
 }

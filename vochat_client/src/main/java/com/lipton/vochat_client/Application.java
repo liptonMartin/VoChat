@@ -2,52 +2,79 @@ package com.lipton.vochat_client;
 
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.configs.ApplicationState;
-import com.lipton.vochat_client.controllers.AuthController;
+import com.lipton.vochat_client.controllers.LoginController;
+import com.lipton.vochat_client.controllers.RegisterController;
+import com.lipton.vochat_client.models.FxmlView;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 
 public class Application extends javafx.application.Application {
     private final ApplicationState state = new ApplicationState();
     private Scene scene;
+    private Stage stage;
 
     private VoChatClient client = new VoChatClient();
 
-    private AuthController authController = new AuthController(this.client);
+    private RegisterController registerController = new RegisterController(this);
+    private LoginController loginController = new LoginController(this);
 
     @Override
     public void start(Stage stage) throws IOException {
-        var fxmlLoader = loadCurrentView();
-        this.scene = new Scene(fxmlLoader.load());
-        stage.setTitle("Hello!");
+        var view = loadCurrentView();
+        this.scene = new Scene(view.loader().load());
+        this.stage = stage;
+
+        stage.setTitle(view.title());
         stage.setScene(scene);
         stage.show();
     }
 
-    public void refreshPage() throws IOException {
-        var fxmlLoader = loadCurrentView();
-        this.scene.setRoot(fxmlLoader.load());
+    public VoChatClient getVoChatClient() {
+        return client;
     }
 
-    private FXMLLoader loadCurrentView() {
-        if (!state.isAuthenticated())
-            return loadRegisterView();
-        return LoadHomeView();
+    public void setToken(String token) {
+        this.state.setJwtToken(token);
     }
 
-    private FXMLLoader loadRegisterView() {
+    public void refreshPage() {
+        var view = loadCurrentView();
+        refreshPage(view);
+    }
+
+    public void refreshPage(FxmlView view) {
+        try {
+            this.scene.setRoot(view.loader().load());
+            this.stage.setTitle(view.title());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public FxmlView loadRegisterView() {
         var loader = new FXMLLoader(Application.class.getResource("register-view.fxml"));
-        loader.setController(authController);
-        return loader;
+        loader.setController(registerController);
+        return new FxmlView(loader, "register");
     }
 
-    private FXMLLoader LoadLoginView() {
-        return new FXMLLoader(Application.class.getResource("login-view.fxml"));
+    public FxmlView loadLoginView() {
+        var loader = new FXMLLoader(Application.class.getResource("login-view.fxml"));
+        loader.setController(loginController);
+        return new FxmlView(loader, "login");
     }
 
-    private FXMLLoader LoadHomeView() {
-        return new FXMLLoader(Application.class.getResource("home-view.fxml"));
+    public FxmlView loadHomeView() {
+        var loader = new FXMLLoader(Application.class.getResource("home-view.fxml"));
+        return new FxmlView(loader, "home");
+    }
+
+    private FxmlView loadCurrentView() {
+        if (!state.isAuthenticated())
+            return loadLoginView();
+        return loadHomeView();
     }
 }

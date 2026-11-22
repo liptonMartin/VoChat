@@ -1,6 +1,7 @@
 package com.lipton.vochat_client.controllers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -8,29 +9,24 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.text.Text;
 
-public class AuthController {
+public class LoginController {
+    private final Application application;
     private final VoChatClient client;
 
-    public AuthController(VoChatClient client) {
-        this.client = client;
+    public LoginController(Application application) {
+        this.application = application;
+        this.client = application.getVoChatClient();
     }
 
     @FXML
     private TextField usernameField;
 
     @FXML
-    private TextField nameField;
-
-    @FXML
-    private TextField surnameField;
-
-    @FXML
     private PasswordField passwordField;
 
     @FXML
-    private PasswordField confirmPasswordField;
+    private Button loginButton;
 
     @FXML
     private Label messageLabel;
@@ -41,19 +37,21 @@ public class AuthController {
     @FXML
     private void initialize() {
         registerButton.setOnAction(_ -> register());
-
-
+        loginButton.setOnAction(_ -> login());
     }
 
     @FXML
     private void register() {
-        var username = usernameField.getText();
-        var name = nameField.getText();
-        var surname = surnameField.getText();
-        var password = passwordField.getText();
-        var confirmPassword = confirmPasswordField.getText();
+        var view = application.loadRegisterView();
+        application.refreshPage(view);
+    }
 
-        if (username.isBlank() || name.isBlank() || password.isBlank() || confirmPassword.isBlank()) {
+    @FXML
+    private void login() {
+        var username = usernameField.getText();
+        var password = passwordField.getText();
+
+        if (username.isBlank() || password.isBlank()) {
             messageLabel.setText("Заполните все необходимые поля!");
             return;
         }
@@ -62,7 +60,7 @@ public class AuthController {
 
         try {
             client
-                    .RegisterAsync(username, name, surname, password, confirmPassword)
+                    .loginAsync(username, password)
                     .whenComplete((response, error) -> {
                         Platform.runLater(() -> {
                             if (error != null) {
@@ -70,12 +68,14 @@ public class AuthController {
                                 return;
                             }
 
-                            messageLabel.setText(response.toString());
+                            application.setToken(response.token());
+                            application.refreshPage();
                         });
                     });
         } catch (JsonProcessingException e) {
             messageLabel.setText("Не получилось отправить запрос на сервер (внутренняя ошибка): " + e.getMessage());
         }
+
     }
 
 

@@ -2,6 +2,8 @@ package com.lipton.vochat_client.clients;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lipton.vochat_client.models.LoginBody;
+import com.lipton.vochat_client.models.LoginResponseDto;
 import com.lipton.vochat_client.models.RegisterBody;
 import com.lipton.vochat_client.models.RegisterResponseDto;
 
@@ -25,7 +27,7 @@ public class VoChatClient {
         this.client = HttpClient.newBuilder().connectTimeout(defaultTimeout).build();
     }
 
-    public CompletableFuture<RegisterResponseDto> RegisterAsync(
+    public CompletableFuture<RegisterResponseDto> registerAsync(
             String username, String name, String surname, String password, String confirmPassword
     ) throws JsonProcessingException {
         var url = this.url + "/auth/register";
@@ -34,13 +36,7 @@ public class VoChatClient {
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 
-        var request = HttpRequest
-                .newBuilder()
-                .uri(URI.create(url))
-                .timeout(defaultTimeout)
-                .POST(body)
-                .header("Content-Type", "application/json")
-                .build();
+        var request = createPostRequest(url, body);
 
         return client
                 .sendAsync(request, HttpResponse.BodyHandlers.ofString())
@@ -54,5 +50,40 @@ public class VoChatClient {
                         throw new CompletionException(e);
                     }
                 });
+    }
+
+    public CompletableFuture<LoginResponseDto> loginAsync(
+            String username, String password
+    ) throws JsonProcessingException {
+        var url = this.url + "/auth/login";
+
+        var rawBody = new LoginBody(username, password);
+        var json = objectMapper.writeValueAsString(rawBody);
+        var body = HttpRequest.BodyPublishers.ofString(json);
+
+        var request = createPostRequest(url, body);
+
+        return client
+                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300)
+                        throw new RuntimeException("Http error: " + response.statusCode());
+
+                    try {
+                        return objectMapper.readValue(response.body(), LoginResponseDto.class);
+                    } catch (JsonProcessingException e) {
+                        throw new CompletionException(e);
+                    }
+                });
+    }
+
+    private HttpRequest createPostRequest(String url, HttpRequest.BodyPublisher body) {
+        return HttpRequest
+                .newBuilder()
+                .uri(URI.create(url))
+                .timeout(defaultTimeout)
+                .POST(body)
+                .header("Content-Type", "application/json")
+                .build();
     }
 }
