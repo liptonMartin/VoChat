@@ -15,11 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("api/auth")
-public class Controller {
+public class AuthController {
 
     private final AuthHandle authHandle;
 
-    public Controller(AuthHandle authHandle) {
+    public AuthController(AuthHandle authHandle) {
         this.authHandle = authHandle;
     }
 
