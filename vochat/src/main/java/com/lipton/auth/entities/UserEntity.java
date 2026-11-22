@@ -5,25 +5,37 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 @Entity
 @Table(name = "users")
 public class UserEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
-    private Long userId;
+    @Getter
+    private UUID userId;
 
     @Column(nullable = false, unique = true, length = 255)
     private String username;
+
+    @Column(nullable = false, length = 255)
+    private String name;
+
+    @Column
+    private String surname;
 
     @Column(nullable = false)
     @Getter
     @JsonIgnore
     private String password;
 
-    public UserEntity(String username, String hashPassword) {
+
+    public UserEntity(UUID userId, String username, String name, String surname, String hashPassword) {
+        this.userId = userId;
         this.username = username;
+        this.name = name;
+        this.surname = surname;
         this.password = hashPassword;
     }
 
