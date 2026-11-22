@@ -3,7 +3,6 @@ package com.lipton.auth.entities;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
-import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
@@ -30,14 +29,6 @@ public class UserEntity {
     @JsonIgnore
     private String password;
 
-
-    public UserEntity(UUID userId, String username, String name, String surname, String hashPassword) {
-        this.userId = userId;
-        this.username = username;
-        this.name = name;
-        this.surname = surname;
-        this.password = hashPassword;
-    }
 
     protected UserEntity() {
     }

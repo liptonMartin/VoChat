@@ -1,45 +1,50 @@
 package com.lipton.auth.app;
 
 import com.lipton.auth.entities.UserEntity;
+import com.lipton.auth.models.JwtTokenDto;
 import com.lipton.auth.models.UserDto;
 import com.lipton.auth.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.util.Objects;
+import java.util.UUID;
 
 @Component
+@RequiredArgsConstructor
 public class AuthHandle {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-
-    public AuthHandle(UserRepository userRepository, PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
+    private final JwtHandle jwtHandle;
+    private final Clock clock;
 
     @Transactional
-    public UserDto handleRegister(String username, String password, String confirmPassword) {
+    public UserDto handleRegister(String username, String name, String surname, String password, String confirmPassword) {
         if (!Objects.equals(password, confirmPassword))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords are not equal");
 
         if (username.length() > 255)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username must not exceed 255 characters");
 
+        var instant = clock.instant().toEpochMilli();
+
         var hashPassword = passwordEncoder.encode(password);
-        var inserted = userRepository.insertUniqueUser(username, hashPassword);
+        var userId = UUID.ofEpochMillis(instant);
+        var inserted = userRepository.insertUniqueUser(userId, username, name, surname, hashPassword);
 
         if (inserted == 0)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username already exists");
 
-        return new UserDto(username);
+        return new UserDto(userId.toString(), username, name, surname);
     }
 
-    public UserDto handleLogin(String username, String password) {
+    public JwtTokenDto handleLogin(String username, String password) {
         var user = userRepository.findByUsername(username);
 
         var hashPassword = user.map(UserEntity::getPassword).orElse("some_user_password");
@@ -47,6 +52,11 @@ public class AuthHandle {
         if (!passwordEncoder.matches(password, hashPassword))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
 
-        return new UserDto(username);
+        var token = user
+                .map(
+                        u -> jwtHandle.generateJwtToken(u.getUserId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password"));
+
+        return new JwtTokenDto(token);
     }
 }

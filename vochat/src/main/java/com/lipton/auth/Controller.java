@@ -1,6 +1,7 @@
 package com.lipton.auth;
 
 import com.lipton.auth.app.AuthHandle;
+import com.lipton.auth.models.JwtTokenDto;
 import com.lipton.auth.models.LoginBody;
 import com.lipton.auth.models.RegisterBody;
 import com.lipton.auth.models.UserDto;
@@ -26,20 +27,22 @@ public class Controller {
     @PostMapping("/register")
     public ResponseEntity<UserDto> register(@Valid @RequestBody RegisterBody body) {
         var username = body.username();
+        var name = body.name();
+        var surname = body.surname();
         var password = body.password();
         var confirmPassword = body.confirmPassword();
 
-        var user = authHandle.handleRegister(username, password, confirmPassword);
+        var user = authHandle.handleRegister(username, name, surname, password, confirmPassword);
         return ResponseEntity.status(HttpStatus.CREATED).body(user);
     }
 
     @PostMapping("/login")
-    public ResponseEntity<UserDto> login(@Valid @RequestBody LoginBody body) {
+    public ResponseEntity<JwtTokenDto> login(@Valid @RequestBody LoginBody body) {
         var username = body.username();
         var password = body.password();
 
-        var user = authHandle.handleLogin(username, password);
-        return ResponseEntity.status(HttpStatus.OK).body(user);
+        var tokenDto = authHandle.handleLogin(username, password);
+        return ResponseEntity.status(HttpStatus.OK).body(tokenDto);
     }
 
 

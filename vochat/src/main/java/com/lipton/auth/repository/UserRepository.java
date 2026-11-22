@@ -7,16 +7,23 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Modifying
     @Query(value = """
-                    INSERT INTO users (username, password)
-                    VALUES (:username, :password)
+                    INSERT INTO users (user_id, username, name, surname, password)
+                    VALUES (:userId, :username, :name, :surname, :password)
                     ON CONFLICT DO NOTHING;
             """, nativeQuery = true)
-    int insertUniqueUser(@Param("username") String username, @Param("password") String password);
+    int insertUniqueUser(
+            @Param("userId") UUID userId,
+            @Param("username") String username,
+            @Param("name") String name,
+            @Param("surname") String surname,
+            @Param("password") String password
+    );
 
     Optional<UserEntity> findByUsername(String username);
 }
