@@ -1,0 +1,37 @@
+package com.lipton.chat;
+
+import com.lipton.chat.app.ChatHandle;
+import com.lipton.chat.models.CreateRoomBody;
+import com.lipton.chat.models.RoomDto;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Optional;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("api/chat")
+@RequiredArgsConstructor
+public class ChatController {
+    private final ChatHandle chatHandle;
+
+    @PostMapping("/create")
+    public ResponseEntity<RoomDto> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomBody body) {
+        var userId = Optional.ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+        var roomName = body.name();
+
+        var roomDto = chatHandle.createRoom(UUID.fromString(userId), roomName);
+        return ResponseEntity.status(HttpStatus.CREATED).body(roomDto);
+    }
+
+}

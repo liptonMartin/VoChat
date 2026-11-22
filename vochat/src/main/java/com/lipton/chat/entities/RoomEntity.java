@@ -21,4 +21,9 @@ public class RoomEntity {
 
     protected RoomEntity() {
     }
+
+    public RoomEntity(UUID roomId, String name) {
+        this.roomId = roomId;
+        this.roomName = name;
+    }
 }
