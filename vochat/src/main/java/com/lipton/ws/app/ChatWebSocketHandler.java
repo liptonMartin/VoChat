@@ -40,6 +40,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             log.error("[{}] Check token failed", session.getId());
             session.close(CloseStatus.POLICY_VIOLATION);
             log.info("[{}] The session was closed by failed check jwt token", session.getId());
+            return;
         }
 
         log.info("[{}] Received message {}", session.getId(), message);
