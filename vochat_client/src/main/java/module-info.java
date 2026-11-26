@@ -4,7 +4,7 @@ module com.lipton.vochat_client {
     requires java.net.http;
     requires com.fasterxml.jackson.databind;
     requires static lombok;
-
+    requires org.slf4j;
 
     opens com.lipton.vochat_client to javafx.fxml;
     exports com.lipton.vochat_client;

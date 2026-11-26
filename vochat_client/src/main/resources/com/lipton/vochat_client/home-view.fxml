@@ -1,13 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.*?>
-<?import java.util.*?>
-<?import javafx.scene.*?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.geometry.Insets?>
 
-<AnchorPane xmlns="http://javafx.com/javafx"
-            xmlns:fx="http://javafx.com/fxml"
-            prefHeight="400.0" prefWidth="600.0">
+<VBox xmlns:fx="http://javafx.com/fxml"
+      alignment="CENTER"
+      spacing="12"
+      prefWidth="350"
+      prefHeight="350">
 
-</AnchorPane>
+    <padding>
+        <Insets top="20" right="25"
+                bottom="20" left="25"/>
+    </padding>
+
+    <Label fx:id="label"
+           text="здесь будет результат websocket"
+           style="-fx-font-size: 22px;"/>
+
+    <Button fx:id="button"
+            text="подключиться"/>
+
+</VBox>

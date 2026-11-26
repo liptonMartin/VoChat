@@ -14,11 +14,11 @@ public class WsVoChatClient {
 
     private volatile WebSocket webSocket;
 
-    private final String url = "http://localhost:8080/ws";
+    private final String url = "ws://localhost:8080/ws";
 
     public void connect(String token, Consumer<String> onMessage) {
         client.newWebSocketBuilder()
-                .header("Authorization", "Bearer: " + token)
+                .header("Authorization", "Bearer " + token)
                 .buildAsync(URI.create(url), new WebSocket.Listener() {
                     private final StringBuilder buffer = new StringBuilder();
 

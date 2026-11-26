@@ -1,7 +1,9 @@
 package com.lipton.vochat_client;
 
 import com.lipton.vochat_client.clients.VoChatClient;
+import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.configs.ApplicationState;
+import com.lipton.vochat_client.controllers.HomeController;
 import com.lipton.vochat_client.controllers.LoginController;
 import com.lipton.vochat_client.controllers.RegisterController;
 import com.lipton.vochat_client.models.FxmlView;
@@ -18,9 +20,11 @@ public class Application extends javafx.application.Application {
     private Stage stage;
 
     private VoChatClient client = new VoChatClient();
+    private WsVoChatClient wsClient = new WsVoChatClient();
 
     private RegisterController registerController = new RegisterController(this);
     private LoginController loginController = new LoginController(this);
+    private HomeController homeContoller = new HomeController(this);
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -35,6 +39,14 @@ public class Application extends javafx.application.Application {
 
     public VoChatClient getVoChatClient() {
         return client;
+    }
+
+    public WsVoChatClient getWsVoChatClient() {
+        return wsClient;
+    }
+
+    public String getToken() {
+        return state.getJwtToken();
     }
 
     public void setToken(String token) {
@@ -69,6 +81,7 @@ public class Application extends javafx.application.Application {
 
     public FxmlView loadHomeView() {
         var loader = new FXMLLoader(Application.class.getResource("home-view.fxml"));
+        loader.setController(homeContoller);
         return new FxmlView(loader, "home");
     }
 
