@@ -37,6 +37,9 @@ javafx {
 
 dependencies {
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+    implementation("org.slf4j:slf4j-api:2.0.20")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
+    implementation("org.projectlombok:lombok:1.18.48")
 
     testImplementation("org.junit.jupiter:junit-jupiter-api:${junitVersion}")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${junitVersion}")
