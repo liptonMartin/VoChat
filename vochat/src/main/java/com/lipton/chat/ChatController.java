@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,7 +26,7 @@ public class ChatController {
     private final ChatHandle chatHandle;
 
     @PostMapping("/create")
-    public ResponseEntity<RoomDto> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomBody body) {
+    public ResponseEntity<RoomDto> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomBody body) throws IOException {
         var userId = Optional.ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
         var roomName = body.name();

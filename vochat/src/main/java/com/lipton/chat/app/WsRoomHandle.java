@@ -7,6 +7,6 @@ import java.util.UUID;
 
 @Component
 public class WsRoomHandle {
-    HashMap<UUID, >
+
 
 }
