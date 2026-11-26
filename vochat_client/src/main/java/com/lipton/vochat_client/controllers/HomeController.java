@@ -6,6 +6,7 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
 
 public class HomeController {
     private final Application application;
@@ -17,14 +18,14 @@ public class HomeController {
     }
 
     @FXML
-    private Label label;
+    private Label chatLabel;
 
     @FXML
-    private Button button;
+    private ListView<String> chatList;
 
     @FXML
     private void initialize() {
-        button.setOnAction(_ -> connect());
+        connect();
     }
 
     @FXML
@@ -33,7 +34,7 @@ public class HomeController {
 
         client.connect(token, message -> {
             Platform.runLater(() -> {
-                label.setText(message);
+                chatList.getItems().add(message);
             });
         });
     }

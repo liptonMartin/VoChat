@@ -15,11 +15,11 @@
                 bottom="20" left="25"/>
     </padding>
 
-    <Label fx:id="label"
-           text="здесь будет результат websocket"
+    <Label fx:id="chatLabel"
+           text="Чаты"
            style="-fx-font-size: 22px;"/>
 
-    <Button fx:id="button"
-            text="подключиться"/>
+    <ListView fx:id="chatList"
+              VBox.vgrow="ALWAYS"/>
 
 </VBox>
