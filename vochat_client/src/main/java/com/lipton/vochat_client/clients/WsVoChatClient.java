@@ -35,7 +35,7 @@ public class WsVoChatClient {
                             var message = buffer.toString();
                             buffer.setLength(0);
 
-                            log.info("Handle message {}", message);
+                            log.info("Handle message: {}", message);
                             onMessage.accept(message);
                         }
 
