@@ -27,7 +27,8 @@ public class ChatController {
 
     @PostMapping("/create")
     public ResponseEntity<RoomDto> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomBody body) throws IOException {
-        var userId = Optional.ofNullable(jwt.getSubject())
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
         var roomName = body.name();
 
