@@ -38,10 +38,8 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         var principal = session.getPrincipal();
         if (isExpiredToken(principal)) {
             log.error("[{}] Check token failed", session.getId());
-            if (session.isOpen()) {
-                session.close(CloseStatus.POLICY_VIOLATION);
-                log.info("[{}] The session was closed by check jwt token", session.getId());
-            }
+            session.close(CloseStatus.POLICY_VIOLATION);
+            log.info("[{}] The session was closed by failed check jwt token", session.getId());
         }
 
         log.info("[{}] Received message {}", session.getId(), message);
