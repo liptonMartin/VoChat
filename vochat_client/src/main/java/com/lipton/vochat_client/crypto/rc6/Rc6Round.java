@@ -33,6 +33,8 @@ public class Rc6Round implements AlgorithmRound {
         block.putInt(b);
         block.putInt(c);
         block.putInt(d);
+
+        block.rewind();
     }
 
     @Override
@@ -63,6 +65,8 @@ public class Rc6Round implements AlgorithmRound {
         block.putInt(b);
         block.putInt(c);
         block.putInt(d);
+
+        block.rewind();
     }
 
     private int f(int x) {
