@@ -88,7 +88,7 @@ public class Application extends javafx.application.Application {
     }
 
     public FxmlView loadCreateRoomView() {
-        var loader = new FXMLLoader(Application.class.getResource("home-view.fxml"));
+        var loader = new FXMLLoader(Application.class.getResource("create-room-view.fxml"));
         loader.setController(createChatController);
         return new FxmlView(loader, "create room");
     }
