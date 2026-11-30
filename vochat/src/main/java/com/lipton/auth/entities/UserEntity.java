@@ -1,6 +1,7 @@
 package com.lipton.auth.entities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.lipton.auth.models.UserDto;
 import jakarta.persistence.*;
 import lombok.Getter;
 
@@ -29,7 +30,10 @@ public class UserEntity {
     @JsonIgnore
     private String password;
 
-
     protected UserEntity() {
+    }
+
+    public UserDto toUserDto() {
+        return new UserDto(userId.toString(), username, name, surname);
     }
 }
