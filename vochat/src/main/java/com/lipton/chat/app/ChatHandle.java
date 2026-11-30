@@ -36,7 +36,7 @@ public class ChatHandle {
 
         roomRepository.save(roomEntity);
 
-        var roomDto = new RoomDto(roomId, creatorId, partnerId, powNumber, root, mod);
+        var roomDto = new RoomDto(roomId, creatorId, partnerId, powNumber, null, root, mod);
         var roomDtoJson = mapper.writeValueAsString(roomDto);
 
         wsChatHandler.sendMessage(creatorId, roomDtoJson);

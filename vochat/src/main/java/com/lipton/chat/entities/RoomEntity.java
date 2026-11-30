@@ -5,7 +5,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.Getter;
 
 import java.math.BigInteger;
 import java.util.UUID;
@@ -58,8 +57,10 @@ public class RoomEntity {
     }
 
     public RoomDto toRoomDto() {
+        BigInteger partnerPowNumber = this.partnerPowNumber == null ? null : new BigInteger(this.partnerPowNumber);
+
         return new RoomDto(
-                roomId, creatorId, partnerId, new BigInteger(powNumber), new BigInteger(root), new BigInteger(mod)
+                roomId, creatorId, partnerId, new BigInteger(powNumber), partnerPowNumber, new BigInteger(root), new BigInteger(mod)
         );
     }
 }
