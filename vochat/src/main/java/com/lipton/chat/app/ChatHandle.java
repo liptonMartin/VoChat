@@ -6,6 +6,7 @@ import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.repository.RoomRepository;
 import com.lipton.ws.app.ChatWebSocketHandler;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.math.BigInteger;
 import java.time.Clock;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ChatHandle {
@@ -29,12 +31,16 @@ public class ChatHandle {
     public RoomDto createRoom(
             UUID creatorId, UUID partnerId, BigInteger powNumber, BigInteger root, BigInteger mod
     ) throws IOException {
+        log.info("[{}] Starting create room with partner {}", creatorId, partnerId);
+
         var instant = clock.instant().toEpochMilli();
 
         var roomId = UUID.ofEpochMillis(instant);
         var roomEntity = new RoomEntity(roomId, creatorId, partnerId, powNumber.toString(), root.toString(), mod.toString());
 
+        log.info("[{}] Saving room in DB", creatorId);
         roomRepository.save(roomEntity);
+        log.info("[{}] Successfully created room in DB", creatorId);
 
         var roomDto = new RoomDto(roomId, creatorId, partnerId, powNumber, null, root, mod);
         var roomDtoJson = mapper.writeValueAsString(roomDto);
@@ -42,26 +48,33 @@ public class ChatHandle {
         wsChatHandler.sendMessage(creatorId, roomDtoJson);
         wsChatHandler.sendMessage(partnerId, roomDtoJson);
 
+        log.info("[{}] Successfully created room with partner {}", creatorId, partnerId);
         return roomDto;
     }
 
     @Transactional
     public RoomDto acceptRoom(
             UUID roomId, UUID partnerId, UUID creatorId, BigInteger powNumber, BigInteger root, BigInteger mod
-    ) throws IOException {
+    ) {
+        log.info("[{}] Starting accept room {}", partnerId, roomId);
         var roomEntity = roomRepository
                 .findById(roomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
 
         var roomDto = roomEntity.toRoomDto();
 
-        if (isNotEqualRoom(roomDto, partnerId, creatorId, root, mod))
+        if (isNotEqualRoom(roomDto, partnerId, creatorId, root, mod)) {
+            log.error("[user: {}][room: {}] room details not equal. In DB: {}", partnerId, roomId, roomDto);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid room details");
+        }
 
         var updated = roomRepository.updatePartnerPowNumber(powNumber.toString(), roomId);
-        if (updated != 1)
+        if (updated != 1) {
+            log.error("[user: {}][room: {}] Failed to updated in DB", partnerId, roomId);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error while updating room");
+        }
 
+        log.info("[user: {}][room: {}] Successfully accepted room", partnerId, roomId);
         return roomDto;
     }
 
