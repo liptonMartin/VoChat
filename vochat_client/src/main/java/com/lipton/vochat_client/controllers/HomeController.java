@@ -24,7 +24,12 @@ public class HomeController {
     private ListView<String> chatList;
 
     @FXML
+    private Button createRoom;
+
+    @FXML
     private void initialize() {
+        createRoom.setOnAction(_ -> createRoom());
+
         connect();
     }
 
@@ -37,6 +42,12 @@ public class HomeController {
                 chatList.getItems().add(message);
             });
         });
+    }
+
+    @FXML
+    private void createRoom() {
+        var view = this.application.loadCreateRoomView();
+        this.application.refreshPage(view);
     }
 
 }

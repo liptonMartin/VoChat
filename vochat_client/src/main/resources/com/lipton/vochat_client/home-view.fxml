@@ -22,4 +22,7 @@
     <ListView fx:id="chatList"
               VBox.vgrow="ALWAYS"/>
 
+    <Button fx:id="createRoom"
+            text="Создать комнату"/>
+
 </VBox>
