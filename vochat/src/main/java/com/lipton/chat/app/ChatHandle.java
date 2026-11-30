@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.time.Clock;
+import java.util.Objects;
 import java.util.UUID;
 
 @Slf4j
@@ -79,8 +80,8 @@ public class ChatHandle {
     }
 
     private boolean isNotEqualRoom(RoomDto room, UUID partnerId, UUID creatorId, BigInteger root, BigInteger mod) {
-        return room.partnerId() != partnerId
-                || room.creatorId() != creatorId
+        return !Objects.equals(room.partnerId(), partnerId)
+                || !Objects.equals(room.creatorId(), creatorId)
                 || room.root().compareTo(root) != 0
                 || room.mod().compareTo(mod) != 0;
     }
