@@ -2,16 +2,20 @@ package com.lipton.vochat_client.clients;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lipton.vochat_client.models.LoginBody;
-import com.lipton.vochat_client.models.LoginResponseDto;
-import com.lipton.vochat_client.models.RegisterBody;
-import com.lipton.vochat_client.models.RegisterResponseDto;
+import com.lipton.vochat_client.bodies.CreateRoomBody;
+import com.lipton.vochat_client.bodies.LoginBody;
+import com.lipton.vochat_client.dto.CreateRoomDto;
+import com.lipton.vochat_client.dto.LoginResponseDto;
+import com.lipton.vochat_client.bodies.RegisterBody;
+import com.lipton.vochat_client.dto.RegisterResponseDto;
 
+import java.math.BigInteger;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -71,6 +75,31 @@ public class VoChatClient {
 
                     try {
                         return objectMapper.readValue(response.body(), LoginResponseDto.class);
+                    } catch (JsonProcessingException e) {
+                        throw new CompletionException(e);
+                    }
+                });
+    }
+
+    public CompletableFuture<CreateRoomDto> createRoomAsync(
+            UUID partnerId, BigInteger powNumber, BigInteger root, BigInteger mod
+    ) throws JsonProcessingException {
+        var url = this.url + "/chat/create";
+
+        var rawBody = new CreateRoomBody(partnerId, powNumber, root, mod);
+        var json = objectMapper.writeValueAsString(rawBody);
+        var body = HttpRequest.BodyPublishers.ofString(json);
+
+        var request = createPostRequest(url, body);
+
+        return client
+                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300)
+                        throw new RuntimeException("Http error: " + response.statusCode());
+
+                    try {
+                        return objectMapper.readValue(response.body(), CreateRoomDto.class);
                     } catch (JsonProcessingException e) {
                         throw new CompletionException(e);
                     }
