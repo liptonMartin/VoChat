@@ -1,4 +1,4 @@
-package com.lipton.vochat_client.models;
+package com.lipton.vochat_client.views;
 
 import javafx.fxml.FXMLLoader;
 
