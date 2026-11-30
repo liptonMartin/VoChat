@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface RoomRepository extends JpaRepository<RoomEntity, UUID> {
 
     @Modifying
-    @Query("UPDATE rooms r SET r.partner_pow_number = :partnerPowNumber WHERE r.room_id = :roomId")
+    @Query("UPDATE RoomEntity r SET r.partnerPowNumber = :partnerPowNumber WHERE r.roomId = :roomId")
     int updatePartnerPowNumber(@Param("partnerPowNumber") String partnerPowNumber, @Param("roomId") UUID roomId);
 
 }
