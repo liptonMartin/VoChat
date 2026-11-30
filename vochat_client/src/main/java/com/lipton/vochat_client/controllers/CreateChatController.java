@@ -6,12 +6,15 @@ import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.dto.UserDto;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.handles.UserHandle;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.util.StringConverter;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class CreateChatController {
     private final Application application;
     private final VoChatClient client;
@@ -22,7 +25,7 @@ public class CreateChatController {
         this.application = application;
         this.client = application.getVoChatClient();
         this.chatHandle = new ChatHandle(this.client);
-        this.userHandle = new UserHandle();
+        this.userHandle = new UserHandle(this.client);
     }
 
     @FXML
@@ -42,6 +45,10 @@ public class CreateChatController {
 
     @FXML
     private void initialize() {
+        createRoom.disableProperty().bind(
+                usersComboBox.valueProperty().isNull()
+        );
+
         usersComboBox.setConverter(new StringConverter<UserDto>() {
             @Override
             public String toString(UserDto user) {
@@ -54,8 +61,18 @@ public class CreateChatController {
             }
         });
 
-        var users = userHandle.getUsers();
-        usersComboBox.getItems().setAll(users);
+        userHandle.getUsers(application.getToken())
+                .thenAccept(
+                        users -> Platform.runLater(() ->
+                                usersComboBox.getItems().setAll(users)
+                        ))
+                .exceptionally(error -> {
+                    Platform.runLater(() -> {
+                        log.error("Failed to fetch users: {}", error.getMessage());
+                        errorLabel.setText("Error: " + error.getMessage());
+                    });
+                    return null;
+                });
 
         backButton.setOnAction(_ -> back());
         createRoom.setOnAction(_ -> create());
@@ -67,7 +84,7 @@ public class CreateChatController {
         var partnerId = partner.userId();
 
         try {
-            chatHandle.createRoom(partnerId);
+            chatHandle.createRoom(application.getToken(), partnerId);
         } catch (JsonProcessingException e) {
             errorLabel.setText(String.format("Error while creating room: %s", e.getMessage()));
         }

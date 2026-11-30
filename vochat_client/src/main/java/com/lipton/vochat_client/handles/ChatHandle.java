@@ -20,13 +20,13 @@ public class ChatHandle {
         this.client = client;
     }
 
-    public CompletableFuture<CreateRoomDto> createRoom(UUID partnerId) throws JsonProcessingException {
+    public CompletableFuture<CreateRoomDto> createRoom(String jwtToken, UUID partnerId) throws JsonProcessingException {
         var mod = BigInteger.probablePrime(numBits, random);
         var number = new BigInteger(numBits, random);
         var root = PrimitiveRootOfUnityGenerator.generateFirst(mod, true);
 
         var powNumber = root.modPow(number, mod);
 
-        return client.createRoomAsync(partnerId, powNumber, root, mod);
+        return client.createRoomAsync(jwtToken, partnerId, powNumber, root, mod);
     }
 }
