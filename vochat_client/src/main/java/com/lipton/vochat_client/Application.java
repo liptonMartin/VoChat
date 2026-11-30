@@ -6,7 +6,7 @@ import com.lipton.vochat_client.configs.ApplicationState;
 import com.lipton.vochat_client.controllers.HomeController;
 import com.lipton.vochat_client.controllers.LoginController;
 import com.lipton.vochat_client.controllers.RegisterController;
-import com.lipton.vochat_client.models.FxmlView;
+import com.lipton.vochat_client.views.FxmlView;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
