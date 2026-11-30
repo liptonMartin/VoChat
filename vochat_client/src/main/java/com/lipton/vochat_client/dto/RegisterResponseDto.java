@@ -1,4 +1,4 @@
-package com.lipton.vochat_client.models;
+package com.lipton.vochat_client.dto;
 
 public record RegisterResponseDto(String userId, String username, String name, String surname) {
     public String toString() {
