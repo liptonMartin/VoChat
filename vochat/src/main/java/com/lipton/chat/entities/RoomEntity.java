@@ -16,13 +16,13 @@ public class RoomEntity {
     @Column(nullable = false, name = "room_id")
     private UUID roomId;
 
-    @Column(nullable = false, name = "creatorId")
+    @Column(nullable = false, name = "creator_id")
     private UUID creatorId;
 
-    @Column(nullable = false, name = "partnerId")
+    @Column(nullable = false, name = "partner_id")
     private UUID partnerId;
 
-    @Column(nullable = false, name = "powNumber", length = 1024)
+    @Column(nullable = false, name = "pow_number", length = 1024)
     private String powNumber;
 
     @Column(nullable = false, name = "root", length = 1024)
@@ -31,7 +31,7 @@ public class RoomEntity {
     @Column(nullable = false, name = "mod", length = 1024)
     private String mod;
 
-    @Column(name = "partnerPowNumber", length = 1024)
+    @Column(name = "partner_pow_number", length = 1024)
     private String partnerPowNumber;
 
     protected RoomEntity() {
