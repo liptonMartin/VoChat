@@ -1,7 +1,15 @@
 package com.lipton.chat.models;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigInteger;
 import java.util.UUID;
 
-public record AcceptRoomBody(UUID roomId, UUID creatorId, BigInteger powNumber, BigInteger root, BigInteger mod) {
+public record AcceptRoomBody(
+        @NotNull UUID roomId,
+        @NotNull UUID creatorId,
+        @NotNull BigInteger powNumber,
+        @NotNull BigInteger root,
+        @NotNull BigInteger mod
+) {
 }
