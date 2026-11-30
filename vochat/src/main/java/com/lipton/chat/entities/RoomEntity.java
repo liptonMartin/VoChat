@@ -1,11 +1,13 @@
 package com.lipton.chat.entities;
 
+import com.lipton.chat.models.RoomDto;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 
+import java.math.BigInteger;
 import java.util.UUID;
 
 @Entity
@@ -53,5 +55,11 @@ public class RoomEntity {
         this.powNumber = powNumber;
         this.root = root;
         this.mod = mod;
+    }
+
+    public RoomDto toRoomDto() {
+        return new RoomDto(
+                roomId, creatorId, partnerId, new BigInteger(powNumber), new BigInteger(root), new BigInteger(mod)
+        );
     }
 }

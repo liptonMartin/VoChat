@@ -1,6 +1,7 @@
 package com.lipton.chat;
 
 import com.lipton.chat.app.ChatHandle;
+import com.lipton.chat.models.AcceptRoomBody;
 import com.lipton.chat.models.CreateRoomBody;
 import com.lipton.chat.models.RoomDto;
 import jakarta.validation.Valid;
@@ -34,8 +35,21 @@ public class ChatController {
 
         var partnerId = body.partnerId();
         BigInteger powNumber = body.powNumber(), root = body.root(), mod = body.mod();
-        var roomDto = chatHandle.createRoom(UUID.fromString(userId), partnerId ,powNumber, root, mod);
+        var roomDto = chatHandle.createRoom(UUID.fromString(userId), partnerId, powNumber, root, mod);
         return ResponseEntity.status(HttpStatus.CREATED).body(roomDto);
     }
 
+    @PostMapping("/accept")
+    public ResponseEntity<RoomDto> accept(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AcceptRoomBody body) throws IOException {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        UUID roomId = body.roomId(), creatorId = body.creatorId();
+        BigInteger powNumber = body.powNumber(), root = body.root(), mod = body.mod();
+        var roomDto = chatHandle.acceptRoom(
+                roomId, UUID.fromString(userId), creatorId, powNumber, root, mod
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(roomDto);
+    }
 }
