@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,9 +31,10 @@ public class ChatController {
         var userId = Optional
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
-        var roomName = body.name();
 
-        var roomDto = chatHandle.createRoom(UUID.fromString(userId), roomName);
+        var partnerId = body.partnerId();
+        BigInteger powNumber = body.powNumber(), root = body.root(), mod = body.mod();
+        var roomDto = chatHandle.createRoom(UUID.fromString(userId), partnerId ,powNumber, root, mod);
         return ResponseEntity.status(HttpStatus.CREATED).body(roomDto);
     }
 
