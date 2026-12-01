@@ -19,6 +19,9 @@
            text="Чаты"
            style="-fx-font-size: 22px;"/>
 
+    <ListView fx:id="newChatList"
+              VBox.vgrow="ALWAYS"/>
+
     <ListView fx:id="chatList"
               VBox.vgrow="ALWAYS"/>
 
