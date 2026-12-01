@@ -31,7 +31,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        if (checkExpiredToken(session)) {
+        var token = getToken(session.getPrincipal());
+        if (isExpiredToken(token, session.getId())) {
+            registry.removeAndCloseSession(userId, CloseStatus.POLICY_VIOLATION);
             return;
         }
 
@@ -41,28 +43,18 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(@NonNull WebSocketSession session) throws Exception {
         var principal = session.getPrincipal();
-
         if (principal == null) {
-            log.error("[{}] Failed to connect, invalid authentication provided. Session will be closed", session.getId());
-            session.close(CloseStatus.POLICY_VIOLATION);
+            log.error("[{}] Failed to connect, authentication not provided. Session will be closed", session.getId());
+            safeCloseSession(session, CloseStatus.POLICY_VIOLATION);
+            return;
+        }
+        var userId = getUserId(principal, session.getId());
+        if (userId == null) {
+            log.error("[{}] Invalid jwt authentication. Session will be closed", session.getId());
+            safeCloseSession(session, CloseStatus.POLICY_VIOLATION);
             return;
         }
 
-        var token = getToken(principal);
-        if (token == null) {
-            log.error("[{}] Failed to connect, not jwt token provided. Session will be closed", session.getId());
-            session.close(CloseStatus.POLICY_VIOLATION);
-            return;
-        }
-
-        var userIdString = token.getSubject();
-        if (userIdString == null) {
-            log.error("[{}] Failed to connect, not subject in jwt token. Session will be closed", session.getId());
-            session.close(CloseStatus.POLICY_VIOLATION);
-            return;
-        }
-
-        var userId = UUID.fromString(userIdString);
         registry.add(userId, session);
 
         log.info("[{}] Connected user {}", session.getId(), principal.getName());
@@ -71,8 +63,14 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(@NonNull WebSocketSession session, @NonNull TextMessage message) throws IOException {
-        if (checkExpiredToken(session))
+        var principal = session.getPrincipal();
+        var sessionId = session.getId();
+        var token = getToken(principal);
+        if (isExpiredToken(token, sessionId)) {
+            var userId = getUserId(principal, sessionId);
+            registry.removeAndCloseSession(userId, CloseStatus.POLICY_VIOLATION);
             return;
+        }
 
         log.info("[{}] Received message {}", session.getId(), message);
         session.sendMessage(new TextMessage(message.toString()));
@@ -80,30 +78,51 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, @NonNull CloseStatus status) {
+        var principal = session.getPrincipal();
+        var userId = getUserId(principal, session.getId());
+        registry.removeAndCloseSession(userId, status);
         log.info("[{}] Closed session, status: {}", session.getId(), status);
     }
 
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) throws IOException {
         log.error("[{}] Websocket transport error: {}", session.getId(), exception.getMessage());
-
-        if (session.isOpen())
-            session.close(CloseStatus.SERVER_ERROR);
+        var principal = session.getPrincipal();
+        var userId = getUserId(principal, session.getId());
+        registry.removeAndCloseSession(userId, CloseStatus.NO_CLOSE_FRAME);
         log.info("[{}] The session was closed by handle transport error", session.getId());
 
     }
 
-    private boolean checkExpiredToken(WebSocketSession session) throws IOException {
-        var token = getToken(session.getPrincipal());
+    private UUID getUserId(Principal principal, String sessionId) {
+        if (principal == null) {
+            log.error("[{}] Failed to connect, invalid authentication provided. Session will be closed", sessionId);
+            return null;
+        }
+
+        var token = getToken(principal);
         if (token == null) {
-            log.error("[{}] Check token failed, jwt token not provided", session.getId());
-            safeCloseSession(session, CloseStatus.POLICY_VIOLATION);
+            log.error("[{}] Failed to connect, not jwt token provided. Session will be closed", sessionId);
+            return null;
+        }
+
+        var userIdString = token.getSubject();
+        if (userIdString == null) {
+            log.error("[{}] Failed to connect, not subject in jwt token. Session will be closed", sessionId);
+            return null;
+        }
+
+        return UUID.fromString(userIdString);
+    }
+
+    private boolean isExpiredToken(OAuth2Token token, String sessionId) {
+        if (token == null) {
+            log.error("[{}] Check token failed, jwt token not provided", sessionId);
             return true;
         }
 
         if (isExpiredToken(token)) {
-            log.error("[{}] Check token failed, jwt token was expired", session.getId());
-            safeCloseSession(session, CloseStatus.POLICY_VIOLATION);
+            log.error("[{}] Check token failed, jwt token was expired", sessionId);
             return true;
         }
         return false;

@@ -26,7 +26,7 @@ public class SessionRegistry {
         sessions.put(id, session);
     }
 
-    public void remove(UUID id) {
+    public void removeAndCloseSession(UUID id, CloseStatus status) {
         var session = sessions.remove(id);
         if (session == null) {
             log.warn("Trying to remove not existed session from registry: key {}", id);
@@ -34,7 +34,9 @@ public class SessionRegistry {
         }
 
         try {
-            session.close(CloseStatus.NORMAL);
+            if (session.isOpen())
+                session.close(status);
+
             log.info("Successfully remove session, key {}", id);
         } catch (IOException e) {
             log.error("Error while removing session from registries: {}, key {}", e.getMessage(), id);
