@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -77,6 +78,26 @@ public class ChatHandle {
 
         log.info("[user: {}][room: {}] Successfully accepted room", partnerId, roomId);
         return roomDto;
+    }
+
+    public List<RoomDto> fetchAcceptedRooms(UUID userId) {
+        log.info("[{}] Starting get accepted rooms", userId);
+
+        var newRooms = roomRepository.findAcceptedRooms(userId);
+
+        log.info("[{}] Successfully got accepted rooms", userId);
+
+        return newRooms.stream().map(RoomEntity::toRoomDto).toList();
+    }
+
+    public List<RoomDto> fetchNewRooms(UUID userId) {
+        log.info("[{}] Starting fetch new rooms", userId);
+
+        var newRooms = roomRepository.findByPartnerIdAndPartnerPowNumberIsNull(userId);
+
+        log.info("[{}] Successfully fetched new rooms", userId);
+
+        return newRooms.stream().map(RoomEntity::toRoomDto).toList();
     }
 
     private boolean isNotEqualRoom(RoomDto room, UUID partnerId, UUID creatorId, BigInteger root, BigInteger mod) {

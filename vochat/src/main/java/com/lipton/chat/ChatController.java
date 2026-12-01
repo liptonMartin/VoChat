@@ -10,14 +10,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.math.BigInteger;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,7 +38,7 @@ public class ChatController {
     }
 
     @PostMapping("/accept")
-    public ResponseEntity<RoomDto> accept(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AcceptRoomBody body) throws IOException {
+    public ResponseEntity<RoomDto> accept(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AcceptRoomBody body) {
         var userId = Optional
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
@@ -51,5 +49,25 @@ public class ChatController {
                 roomId, UUID.fromString(userId), creatorId, powNumber, root, mod
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(roomDto);
+    }
+
+    @GetMapping("/fetch/new")
+    public ResponseEntity<List<RoomDto>> fetchNewRooms(@AuthenticationPrincipal Jwt jwt) {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        var roomsDto = chatHandle.fetchNewRooms(UUID.fromString(userId));
+        return ResponseEntity.status(HttpStatus.OK).body(roomsDto);
+    }
+
+    @GetMapping("/fetch/accepted")
+    public ResponseEntity<List<RoomDto>> getAcceptedRooms(@AuthenticationPrincipal Jwt jwt) {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        var roomsDto = chatHandle.fetchAcceptedRooms(UUID.fromString(userId));
+        return ResponseEntity.status(HttpStatus.OK).body(roomsDto);
     }
 }
