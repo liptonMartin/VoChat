@@ -3,8 +3,10 @@ package com.lipton.chat.app;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.chat.entities.RoomEntity;
 import com.lipton.chat.models.RoomDto;
+import com.lipton.chat.payloads.NewRoomPayload;
 import com.lipton.chat.repository.RoomRepository;
 import com.lipton.ws.app.ChatWebSocketHandler;
+import com.lipton.ws.models.WsMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -45,10 +47,11 @@ public class ChatHandle {
         log.info("[{}] Successfully created room in DB", creatorId);
 
         var roomDto = new RoomDto(roomId, creatorId, partnerId, powNumber, null, root, mod);
-        var roomDtoJson = mapper.writeValueAsString(roomDto);
+        var newRoomPayload = new NewRoomPayload(roomId, creatorId, powNumber, root, mod);
+        var wsMessage = new WsMessage(newRoomPayload);
 
-        wsChatHandler.sendMessage(creatorId, roomDtoJson);
-        wsChatHandler.sendMessage(partnerId, roomDtoJson);
+        wsChatHandler.sendMessage(creatorId, wsMessage);
+        wsChatHandler.sendMessage(partnerId, wsMessage);
 
         log.info("[{}] Successfully created room with partner {}", creatorId, partnerId);
         return roomDto;

@@ -1,5 +1,7 @@
 package com.lipton.ws.app;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lipton.ws.models.WsMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -23,8 +25,9 @@ import java.util.UUID;
 public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final Clock clock;
     private final SessionRegistry registry;
+    private final ObjectMapper mapper;
 
-    public void sendMessage(@NonNull UUID userId, @NonNull String message) throws IOException {
+    public void sendMessage(@NonNull UUID userId, @NonNull WsMessage wsMessage) throws IOException {
         var session = registry.get(userId);
         if (session == null || !session.isOpen()) {
             log.warn("Failed to send message to web socket, because user doesn't have active session");
@@ -37,6 +40,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        var message = mapper.writeValueAsString(wsMessage);
         session.sendMessage(new TextMessage(message));
     }
 
@@ -62,18 +66,8 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     @Override
-    protected void handleTextMessage(@NonNull WebSocketSession session, @NonNull TextMessage message) throws IOException {
-        var principal = session.getPrincipal();
-        var sessionId = session.getId();
-        var token = getToken(principal);
-        if (isExpiredToken(token, sessionId)) {
-            var userId = getUserId(principal, sessionId);
-            registry.removeAndCloseSession(userId, CloseStatus.POLICY_VIOLATION);
-            return;
-        }
-
-        log.info("[{}] Received message {}", session.getId(), message);
-        session.sendMessage(new TextMessage(message.toString()));
+    protected void handleTextMessage(@NonNull WebSocketSession session, @NonNull TextMessage message) {
+        log.warn("[{}] Unexpected received message from client {}", session.getId(), message);
     }
 
     @Override
