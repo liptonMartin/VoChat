@@ -5,6 +5,8 @@ module com.lipton.vochat_client {
     requires com.fasterxml.jackson.databind;
     requires static lombok;
     requires org.slf4j;
+    requires java.sql;
+    requires org.xerial.sqlitejdbc;
 
     opens com.lipton.vochat_client to javafx.fxml;
     exports com.lipton.vochat_client;
