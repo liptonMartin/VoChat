@@ -7,14 +7,20 @@ import com.lipton.vochat_client.controllers.CreateChatController;
 import com.lipton.vochat_client.controllers.HomeController;
 import com.lipton.vochat_client.controllers.LoginController;
 import com.lipton.vochat_client.controllers.RegisterController;
+import com.lipton.vochat_client.database.DbEngine;
 import com.lipton.vochat_client.views.FxmlView;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.sql.SQLException;
+import java.util.UUID;
 
+@Slf4j
 public class Application extends javafx.application.Application {
     private final ApplicationState state = new ApplicationState();
     private Scene scene;
@@ -22,6 +28,8 @@ public class Application extends javafx.application.Application {
 
     private VoChatClient client = new VoChatClient();
     private WsVoChatClient wsClient = new WsVoChatClient();
+
+    private DbEngine engine;
 
     private RegisterController registerController = new RegisterController(this);
     private LoginController loginController = new LoginController(this);
@@ -37,6 +45,23 @@ public class Application extends javafx.application.Application {
         stage.setTitle(view.title());
         stage.setScene(scene);
         stage.show();
+    }
+
+    @Override
+    public void stop() throws SQLException {
+        if (engine != null) {
+            engine.close();
+            engine = null;
+        }
+    }
+
+    public void startEngine(UUID userId) {
+        try {
+            this.engine = new DbEngine(userId);
+        } catch (IOException | SQLException e2) {
+            log.error("Failed to start DB engine! Exit application!");
+            Platform.exit();
+        }
     }
 
     public VoChatClient getVoChatClient() {

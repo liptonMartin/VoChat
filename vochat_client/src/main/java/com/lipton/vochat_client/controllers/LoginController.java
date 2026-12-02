@@ -47,7 +47,7 @@ public class LoginController {
     }
 
     @FXML
-    private void login() {
+    private void login()  {
         var username = usernameField.getText();
         var password = passwordField.getText();
 
@@ -69,6 +69,7 @@ public class LoginController {
                             }
 
                             application.setToken(response.token());
+                            application.startEngine(response.userId());
                             application.refreshPage();
                         });
                     });

@@ -12,7 +12,7 @@ import java.util.UUID;
 public class DbEngine implements AutoCloseable {
     private Connection connection;
 
-    public void init(UUID userId) throws SQLException, IOException {
+    public DbEngine(UUID userId) throws SQLException, IOException {
         var dbDirectory = getDirectory(userId);
         var dbFile = getPathDbFile(dbDirectory);
         var dbUrl = getDbUrl(dbFile);

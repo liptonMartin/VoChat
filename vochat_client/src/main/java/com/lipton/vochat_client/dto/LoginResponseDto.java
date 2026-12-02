@@ -1,4 +1,6 @@
 package com.lipton.vochat_client.dto;
 
-public record LoginResponseDto(String token) {
+import java.util.UUID;
+
+public record LoginResponseDto(UUID userId, String token) {
 }
