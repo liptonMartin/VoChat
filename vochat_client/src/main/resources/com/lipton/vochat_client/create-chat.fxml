@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.layout.HBox?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      alignment="CENTER"
+      spacing="12"
+      prefWidth="350"
+      prefHeight="350">
+
+    <padding>
+        <Insets top="20" right="25"
+                bottom="20" left="25"/>
+    </padding>
+
+    <Label fx:id="chatLabel"/>
+
+    <TextArea fx:id="chatArea"
+              editable="false"
+              wrapText="true"
+              VBox.vgrow="ALWAYS"/>
+
+    <HBox spacing="10">
+
+        <TextField fx:id="messageField"
+                   promptText="Введите сообщение..."
+                   HBox.hgrow="ALWAYS"/>
+
+        <Button fx:id="sendMessageButton"
+                text="Отправить"/>
+
+    </HBox>
+
+</VBox>
