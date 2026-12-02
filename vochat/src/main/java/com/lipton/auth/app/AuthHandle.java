@@ -45,18 +45,19 @@ public class AuthHandle {
     }
 
     public JwtTokenDto handleLogin(String username, String password) {
-        var user = userRepository.findByUsername(username);
+        var optionalUser = userRepository.findByUsername(username);
 
-        var hashPassword = user.map(UserEntity::getPassword).orElse("some_user_password");
+        var hashPassword = optionalUser.map(UserEntity::getPassword).orElse("some_user_password");
 
         if (!passwordEncoder.matches(password, hashPassword))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
 
-        var token = user
-                .map(
-                        u -> jwtHandle.generateJwtToken(u.getUserId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password"));
+        var user = optionalUser.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password"));
 
-        return new JwtTokenDto(token);
+
+        var userId = user.getUserId();
+        var token = jwtHandle.generateJwtToken(userId);
+
+        return new JwtTokenDto(userId, token);
     }
 }

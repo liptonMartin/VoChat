@@ -1,4 +1,6 @@
 package com.lipton.auth.models;
 
-public record JwtTokenDto(String token) {
+import java.util.UUID;
+
+public record JwtTokenDto(UUID userId, String token) {
 }
