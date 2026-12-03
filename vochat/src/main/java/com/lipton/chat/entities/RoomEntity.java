@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.Getter;
 
 import java.math.BigInteger;
 import java.util.UUID;
@@ -18,9 +19,11 @@ public class RoomEntity {
     private UUID roomId;
 
     @Column(nullable = false, name = "creator_id")
+    @Getter
     private UUID creatorId;
 
     @Column(nullable = false, name = "partner_id")
+    @Getter
     private UUID partnerId;
 
     @Column(nullable = false, name = "pow_number", length = 1024)

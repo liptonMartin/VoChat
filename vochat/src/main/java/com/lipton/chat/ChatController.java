@@ -4,6 +4,7 @@ import com.lipton.chat.app.ChatHandle;
 import com.lipton.chat.models.AcceptRoomBody;
 import com.lipton.chat.models.CreateRoomBody;
 import com.lipton.chat.models.RoomDto;
+import com.lipton.chat.models.SendMessageBody;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -69,5 +70,12 @@ public class ChatController {
 
         var roomsDto = chatHandle.fetchAcceptedRooms(UUID.fromString(userId));
         return ResponseEntity.status(HttpStatus.OK).body(roomsDto);
+    }
+
+    @PostMapping("/send")
+    public ResponseEntity<Void> sendMessage(@Valid @RequestBody SendMessageBody body, @Valid @RequestParam UUID roomId) {
+        chatHandle.publishMessage(roomId, body.message());
+
+        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 }

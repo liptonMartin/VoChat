@@ -3,8 +3,10 @@ package com.lipton.chat.app;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.chat.entities.RoomEntity;
 import com.lipton.chat.models.RoomDto;
+import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
 import com.lipton.chat.repository.RoomRepository;
+import com.lipton.rabbit.RabbitMqProducer;
 import com.lipton.ws.app.ChatWebSocketHandler;
 import com.lipton.ws.models.WsMessage;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class ChatHandle {
 
     private final RoomRepository roomRepository;
     private final ChatWebSocketHandler wsChatHandler;
+    private final RabbitMqProducer producer;
     private final ObjectMapper mapper;
     private final Clock clock;
 
@@ -101,6 +104,28 @@ public class ChatHandle {
         log.info("[{}] Successfully fetched new rooms", userId);
 
         return newRooms.stream().map(RoomEntity::toRoomDto).toList();
+    }
+
+    public void publishMessage(UUID roomId, byte[] message) {
+        producer.send(roomId, message);
+    }
+
+    public void sendMessage(UUID roomId, byte[] message) throws IOException {
+        log.info("Sending message to room {}", roomId);
+
+        var roomEntity = roomRepository
+                .findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
+        var creatorId = roomEntity.getCreatorId();
+        var partnerId = roomEntity.getPartnerId();
+
+        var payload = new MessagePayload(message);
+        var wsMessage = new WsMessage(payload);
+
+        wsChatHandler.sendMessage(creatorId, wsMessage);
+        wsChatHandler.sendMessage(partnerId, wsMessage);
+
+        log.info("Successfully send both room participant");
     }
 
     private boolean isNotEqualRoom(RoomDto room, UUID partnerId, UUID creatorId, BigInteger root, BigInteger mod) {

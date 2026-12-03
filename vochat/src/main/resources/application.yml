@@ -18,6 +18,21 @@ spring:
   flyway:
     enabled: true
 
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_DEFAULT_USER}
+    password: ${RABBITMQ_DEFAULT_PASS}
+    virtual-host: /
+
+    exchangeName: vochat.messages.exchange
+    queues: 3
+
+    listener:
+      type: direct
+      direct:
+        consumers-per-queue: 1
+
 jwt:
   secret: ${JWT_SECRET}
   issuer: vochat
