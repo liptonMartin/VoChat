@@ -3,11 +3,9 @@ package com.lipton.vochat_client.clients;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lipton.vochat_client.bodies.AcceptRoomBody;
-import com.lipton.vochat_client.bodies.CreateRoomBody;
-import com.lipton.vochat_client.bodies.LoginBody;
+import com.lipton.vochat_client.bodies.*;
 import com.lipton.vochat_client.dto.*;
-import com.lipton.vochat_client.bodies.RegisterBody;
+import com.lipton.vochat_client.models.ChatMessage;
 
 import java.math.BigInteger;
 import java.net.URI;
@@ -78,6 +76,19 @@ public class VoChatClient {
         var url = this.url + "/chat/accept";
 
         var rawBody = new AcceptRoomBody(roomId, creatorId, powNumber, root, mod);
+        var json = objectMapper.writeValueAsString(rawBody);
+        var body = HttpRequest.BodyPublishers.ofString(json);
+
+        var request = createPostAuthRequest(jwtToken, url, body);
+        return genericRequest(request, new TypeReference<>() {});
+    }
+
+    public CompletableFuture<ChatMessage> sendMessage(
+            String jwtToken, UUID roomId, byte[] message, long createdAt
+    ) throws JsonProcessingException {
+        var url = this.url + "/chat/send?roomId=" + roomId.toString();
+
+        var rawBody = new SendMessageBody(message, createdAt);
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 

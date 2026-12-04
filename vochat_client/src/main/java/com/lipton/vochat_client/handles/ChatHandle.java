@@ -10,13 +10,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
-import java.util.UUID;
+import java.time.Instant;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -160,6 +158,42 @@ public class ChatHandle {
         } catch (SQLException | OperationNotSupportedException e) {
             throw new CompletionException(e);
         }
+    }
+
+    public CompletableFuture<ChatMessage> sendMessage(String token, String message, UUID roomId) {
+        var encrypted = message.getBytes(StandardCharsets.UTF_8); // TODO: encrypt message
+        var createdAt = Instant.now().toEpochMilli();
+
+        try {
+            return client
+                    .sendMessage(token, roomId, encrypted, createdAt)
+                    .thenComposeAsync(chatMessage -> saveMessageLocal(roomId, chatMessage));
+        } catch (JsonProcessingException e) {
+            log.error("Failed send message, error: {}", e.getMessage());
+            throw new CompletionException(e);
+        }
+    }
+
+    public CompletableFuture<ChatMessage> saveMessageLocal(
+            UUID roomId, ChatMessage chatMessage
+    ) {
+        var sql = """
+                INSERT INTO messages
+                (room_id, message, sender_username, created_at)
+                VALUES (?, ?, ?, ?)
+                """;
+
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, roomId);
+            statement.setString(2, chatMessage.message());
+            statement.setString(3, chatMessage.senderUsername());
+            statement.setLong(4, chatMessage.createdAt());
+        } catch (SQLException e) {
+            log.error("Failed to save message local, error: {}", e.getMessage());
+            throw new CompletionException(e);
+        }
+
+        return CompletableFuture.completedFuture(chatMessage);
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {

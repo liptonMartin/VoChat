@@ -6,17 +6,22 @@ import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
+import com.lipton.vochat_client.models.ChatMessage;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.UUID;
 
+@Slf4j
 public class ChatController {
     private final Application application;
     private final VoChatClient client;
@@ -63,9 +68,7 @@ public class ChatController {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
                         }
 
-                        var messages = chatMessages.stream().map(
-                                c -> c.createdAt() + ":" + c.senderUsername() + ":" + c.message()
-                        ).toList();
+                        var messages = chatMessages.stream().map(ChatMessage::toString).toList();
                         chatArea.setText(String.join("\n", messages));
                     });
 
@@ -77,8 +80,21 @@ public class ChatController {
 
     @FXML
     private void sendMessage() {
+        var message = messageField.getText();
+        if (message.isEmpty())
+            return;
 
+        var token = application.getToken();
+        chatHandle
+                .sendMessage(token, message, roomId)
+                .whenComplete((chatMessage, error) -> {
+                    if (error != null) {
+                        chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
+                    }
 
-
+                    var chatMessageString = chatArea.getText().isEmpty() ? "" : "\n" + chatMessage.toString();
+                    chatArea.appendText(chatMessageString);
+                });
     }
+
 }

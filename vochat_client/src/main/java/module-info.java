@@ -21,4 +21,5 @@ module com.lipton.vochat_client {
     exports com.lipton.vochat_client.dto;
     opens com.lipton.vochat_client.dto to com.fasterxml.jackson.databind;
     opens com.lipton.vochat_client.payloads to com.fasterxml.jackson.databind;
+    exports com.lipton.vochat_client.models;
 }

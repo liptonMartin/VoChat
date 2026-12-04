@@ -27,7 +27,6 @@ public class DbEngine implements AutoCloseable {
                             CREATE TABLE IF NOT EXISTS messages (
                                 room_id UUID PRIMARY KEY NOT NULL,
                                 message TEXT NOT NULL,
-                                sender_id UUID NOT NULL,
                                 sender_username VARCHAR(256) NOT NULL,
                                 created_at INTEGER NOT NULL
                             );
