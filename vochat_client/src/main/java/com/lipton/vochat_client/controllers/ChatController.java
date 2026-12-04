@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
+import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -52,7 +53,7 @@ public class ChatController {
 
         client
                 .getRoomAsync(application.getToken(), roomId)
-                .whenComplete((response, error) -> {
+                .whenComplete((roomDto, error) -> {
                     Platform.runLater(() -> {
                         if (error != null) {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
@@ -61,16 +62,22 @@ public class ChatController {
 
                         var userId = application.getUserId();
                         try {
-                            chatHandle.acceptRoom(application.getToken(), userId, response);
-                            chatHandle.trySaveKey(userId, response);
+                            chatHandle.processOpenChat(userId, roomDto, application.getToken());
                         } catch (JsonProcessingException e) {
-                            chatInfoLabel.setText("Ошибка при принятии комнаты: " + e.getMessage());
+                            chatInfoLabel.setText("Ошибка при открытии комнаты: " + e.getMessage());
+                            return;
                         } catch (SQLException e) {
                             chatInfoLabel.setText("Ошибка при обращении к локальной базе данных: " + e.getSQLState());
+                            return;
                         } catch (OperationNotSupportedException e) {
                             chatInfoLabel.setText("Внутренняя ошибка: " + e.getMessage());
+                            return;
+                        } catch (PartnerNotAcceptRoom e) {
+                            chatInfoLabel.setText("Собеседник еще не принял приглашение на открытие чата");
+                            return;
                         }
                     });
+
 
                 });
 
