@@ -3,6 +3,7 @@ package com.lipton.chat.app;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.auth.repository.UserRepository;
 import com.lipton.chat.entities.RoomEntity;
+import com.lipton.chat.models.ChatMessageDto;
 import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
@@ -109,10 +110,15 @@ public class ChatHandle {
         return newRooms.stream().map(RoomEntity::toRoomDto).toList();
     }
 
-    public void publishMessage(UUID roomId, UUID senderId, byte[] message, long createdAt) {
-        var userEntity = userRepository.findById(senderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sender not found"));
+    public ChatMessageDto publishMessage(UUID roomId, UUID senderId, byte[] message, long createdAt) {
+        var userEntity = userRepository
+                .findById(senderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sender not found"));
+
         var payload = new RabbitMessagePayload(message, senderId, userEntity.getUsername(), createdAt);
         producer.send(roomId, payload);
+
+        return new ChatMessageDto(roomId, message, userEntity.getUsername(), createdAt);
     }
 
     public void sendMessage(

@@ -1,10 +1,7 @@
 package com.lipton.chat;
 
 import com.lipton.chat.app.ChatHandle;
-import com.lipton.chat.models.AcceptRoomBody;
-import com.lipton.chat.models.CreateRoomBody;
-import com.lipton.chat.models.RoomDto;
-import com.lipton.chat.models.SendMessageBody;
+import com.lipton.chat.models.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -73,16 +70,16 @@ public class ChatController {
     }
 
     @PostMapping("/send")
-    public ResponseEntity<Void> sendMessage(
+    public ResponseEntity<ChatMessageDto> sendMessage(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessageBody body, @Valid @RequestParam UUID roomId
     ) {
         var userId = Optional
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
 
-        chatHandle.publishMessage(roomId, UUID.fromString(userId), body.message(), body.createdAt());
+        var chatMessage = chatHandle.publishMessage(roomId, UUID.fromString(userId), body.message(), body.createdAt());
 
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+        return ResponseEntity.status(HttpStatus.CREATED).body(chatMessage);
     }
 
     @GetMapping
