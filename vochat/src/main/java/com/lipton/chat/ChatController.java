@@ -84,4 +84,17 @@ public class ChatController {
 
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
+
+    @GetMapping
+    public ResponseEntity<RoomDto> getRoom(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestParam UUID roomId
+    ) {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        var roomDto = chatHandle.getRoom(UUID.fromString(userId), roomId);
+
+        return ResponseEntity.status(HttpStatus.OK).body(roomDto);
+    }
 }

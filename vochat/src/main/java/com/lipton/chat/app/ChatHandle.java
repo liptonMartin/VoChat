@@ -136,8 +136,24 @@ public class ChatHandle {
         } else {
             log.error("Failed to send messages to clients...");
         }
-
     }
+
+    public RoomDto getRoom(UUID userId, UUID roomId) {
+        log.info("[{}] Starting get room {}", userId, roomId);
+
+        var roomEntity = roomRepository
+                .findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
+
+        var creatorId = roomEntity.getCreatorId();
+        var partnerId = roomEntity.getPartnerId();
+
+        if (userId != creatorId && userId != partnerId)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User don't have permissions for get this room");
+
+        return roomEntity.toRoomDto();
+    }
+
 
     private boolean isNotEqualRoom(RoomDto room, UUID partnerId, UUID creatorId, BigInteger root, BigInteger mod) {
         return !Objects.equals(room.partnerId(), partnerId)
