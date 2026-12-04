@@ -42,19 +42,7 @@ public class VoChatClient {
         var body = HttpRequest.BodyPublishers.ofString(json);
 
         var request = createPostRequest(url, body);
-
-        return client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        throw new RuntimeException("Http error: " + response.statusCode());
-
-                    try {
-                        return objectMapper.readValue(response.body(), RegisterResponseDto.class);
-                    } catch (JsonProcessingException e) {
-                        throw new CompletionException(e);
-                    }
-                });
+        return genericRequest(request, new TypeReference<>() {});
     }
 
     public CompletableFuture<LoginResponseDto> loginAsync(
@@ -67,19 +55,7 @@ public class VoChatClient {
         var body = HttpRequest.BodyPublishers.ofString(json);
 
         var request = createPostRequest(url, body);
-
-        return client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        throw new RuntimeException("Http error: " + response.statusCode());
-
-                    try {
-                        return objectMapper.readValue(response.body(), LoginResponseDto.class);
-                    } catch (JsonProcessingException e) {
-                        throw new CompletionException(e);
-                    }
-                });
+        return genericRequest(request, new TypeReference<>() {});
     }
 
     public CompletableFuture<CreateRoomDto> createRoomAsync(
@@ -92,19 +68,7 @@ public class VoChatClient {
         var body = HttpRequest.BodyPublishers.ofString(json);
 
         var request = createPostAuthRequest(jwtToken, url, body);
-
-        return client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        throw new RuntimeException("Http error: " + response.statusCode());
-
-                    try {
-                        return objectMapper.readValue(response.body(), CreateRoomDto.class);
-                    } catch (JsonProcessingException e) {
-                        throw new CompletionException(e);
-                    }
-                });
+        return genericRequest(request, new TypeReference<>() {});
     }
 
 
@@ -118,48 +82,34 @@ public class VoChatClient {
         var body = HttpRequest.BodyPublishers.ofString(json);
 
         var request = createPostAuthRequest(jwtToken, url, body);
-
-        return client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        throw new RuntimeException("Http error: " + response.statusCode());
-
-                    try {
-                        return objectMapper.readValue(response.body(), RoomDto.class);
-                    } catch (JsonProcessingException e) {
-                        throw new CompletionException(e);
-                    }
-                });
+        return genericRequest(request, new TypeReference<>() {});
     }
 
-    public CompletableFuture<List<UserDto>> getUsersAsync(
-            String jwtToken
-    ) {
+    public CompletableFuture<List<UserDto>> getUsersAsync(String jwtToken) {
         var url = this.url + "/users";
-
         var request = createGetAuthRequest(url, jwtToken);
-
-        return client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        throw new RuntimeException("Http error: " + response.statusCode());
-
-                    try {
-                        return objectMapper.readValue(response.body(), new TypeReference<>() {
-                        });
-                    } catch (JsonProcessingException e) {
-                        throw new CompletionException(e);
-                    }
-                });
+        return genericRequest(request, new TypeReference<>() {});
     }
 
     public CompletableFuture<RoomDto> getRoomAsync(String jwtToken, UUID roomId) {
         var url = this.url + "/chat?roomId=" + roomId;
-
         var request = createGetAuthRequest(url, jwtToken);
+        return genericRequest(request, new TypeReference<>() {});
+    }
 
+    public CompletableFuture<List<RoomDto>> fetchAcceptedRooms(String jwtToken) {
+        var url = this.url + "/chat/fetch/accepted";
+        var request = createGetAuthRequest(url, jwtToken);
+        return genericRequest(request, new TypeReference<>() {});
+    }
+
+    public CompletableFuture<List<RoomDto>> fetchNewRooms(String jwtToken) {
+        var url = this.url + "/chat/fetch/new";
+        var request = createGetAuthRequest(url, jwtToken);
+        return genericRequest(request, new TypeReference<>() {});
+    }
+
+    private <T> CompletableFuture<T> genericRequest(HttpRequest request, TypeReference<T> type) {
         return client
                 .sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> {
@@ -167,8 +117,7 @@ public class VoChatClient {
                         throw new RuntimeException("Http error: " + response.statusCode());
 
                     try {
-                        return objectMapper.readValue(response.body(), new TypeReference<>() {
-                        });
+                        return objectMapper.readValue(response.body(), type);
                     } catch (JsonProcessingException e) {
                         throw new CompletionException(e);
                     }

@@ -3,55 +3,101 @@ package com.lipton.vochat_client.controllers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
+import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
+import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.payloads.NewRoomPayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 
+import java.util.UUID;
+
 public class HomeController {
     private final ObjectMapper mapper = new ObjectMapper();
     private final Application application;
-    private final WsVoChatClient client;
+    private final VoChatClient client;
+    private final WsVoChatClient wsClient;
 
     public HomeController(Application application) {
         this.application = application;
-        this.client = application.getWsVoChatClient();
+        this.client = application.getVoChatClient();
+        this.wsClient = application.getWsVoChatClient();
     }
 
     @FXML
     private Label chatLabel;
 
     @FXML
-    private ListView<String> chatList;
+    private Label errorLabel;
 
     @FXML
-    private ListView<String> newChatList;
+    private ListView<UUID> chatList;
+
+    @FXML
+    private ListView<UUID> newChatList;
 
     @FXML
     private Button createRoom;
 
     @FXML
     private void initialize() {
+        fetchRooms();
+
         createRoom.setOnAction(_ -> createRoom());
 
         connect();
     }
 
     @FXML
+    private void fetchRooms() {
+        var token = application.getToken();
+
+        client
+                .fetchNewRooms(token)
+                .whenComplete((response, error) -> {
+                    Platform.runLater(() -> {
+                        if (error != null) {
+                            errorLabel.setText("Пришел ответ от сервера: ошибка: " + error.getMessage());
+                            return;
+                        }
+
+                        var list = FXCollections.observableList(response.stream().map(RoomDto::roomId).toList());
+                        newChatList.setItems(list);
+                    });
+                });
+
+        client
+                .fetchAcceptedRooms(token)
+                .whenComplete((response, error) -> {
+                    Platform.runLater(() -> {
+                        if (error != null) {
+                            errorLabel.setText("Пришел ответ от сервера: ошибка: " + error.getMessage());
+                            return;
+                        }
+
+                        var list = FXCollections.observableList(response.stream().map(RoomDto::roomId).toList());
+                        chatList.setItems(list);
+                    });
+                });
+
+    }
+
+    @FXML
     private void connect() {
         var token = application.getToken();
 
-        client.connect(token, message ->
+        wsClient.connect(token, message ->
                 Platform.runLater(() -> {
                     try {
                         var wsMessage = mapper.readValue(message, WsMessage.class);
 
                         switch (wsMessage.payload()) {
-                            case NewRoomPayload newRoom -> newChatList.getItems().add(newRoom.creatorId().toString());
+                            case NewRoomPayload newRoom -> newChatList.getItems().add(newRoom.roomId());
                             default -> chatLabel.setText("Internal server error (invalid payload from server)");
                         }
                     } catch (JsonProcessingException e) {

@@ -19,6 +19,8 @@
            text="Чаты"
            style="-fx-font-size: 22px;"/>
 
+    <Label fx:id="errorLabel"/>
+
     <ListView fx:id="newChatList"
               VBox.vgrow="ALWAYS"/>
 
