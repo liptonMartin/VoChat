@@ -58,7 +58,7 @@ public class VoChatClient {
         return genericRequest(request, new TypeReference<>() {});
     }
 
-    public CompletableFuture<CreateRoomDto> createRoomAsync(
+    public CompletableFuture<RoomDto> createRoomAsync(
             String jwtToken, UUID partnerId, BigInteger powNumber, BigInteger root, BigInteger mod
     ) throws JsonProcessingException {
         var url = this.url + "/chat/create";

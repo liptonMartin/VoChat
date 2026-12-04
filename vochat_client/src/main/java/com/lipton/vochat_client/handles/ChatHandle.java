@@ -3,7 +3,6 @@ package com.lipton.vochat_client.handles;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
-import com.lipton.vochat_client.dto.CreateRoomDto;
 import com.lipton.vochat_client.dto.RoomDto;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,14 +28,23 @@ public class ChatHandle {
         this.connection = connection;
     }
 
-    public CompletableFuture<CreateRoomDto> createRoom(String jwtToken, UUID partnerId) throws JsonProcessingException {
+    public void createRoom(String jwtToken, UUID partnerId) throws JsonProcessingException {
         var mod = BigInteger.probablePrime(numBits, random);
         var number = new BigInteger(numBits, random);
         var root = PrimitiveRootOfUnityGenerator.generateFirst(mod, true);
 
         var powNumber = root.modPow(number, mod);
 
-        return client.createRoomAsync(jwtToken, partnerId, powNumber, root, mod);
+        client
+                .createRoomAsync(jwtToken, partnerId, powNumber, root, mod)
+                .whenComplete((response, error) -> {
+                    try {
+                        saveRoomLocal(response.roomId(), number.toString());
+                    } catch (SQLException e) {
+                        // TODO: remove room from server
+                        log.error("Failed to save created room to local database");
+                    }
+                });
     }
 
     public CompletableFuture<RoomDto> acceptRoom(String jwtToken, UUID userId, RoomDto room) throws JsonProcessingException {
@@ -90,15 +98,24 @@ public class ChatHandle {
             var keyBigInteger = powPartnerNumber.modPow(number, room.mod());
             key = keyBigInteger.toString();
         }
-        safeKey(room, key);
+        saveKey(room, key);
     }
 
-    private void safeKey(RoomDto room, String key) throws SQLException {
+    private void saveKey(RoomDto room, String key) throws SQLException {
         var sql = "INSERT INTO keys (room_id, key) VALUES (?, ?)";
 
         try (var statement = connection.prepareStatement(sql)) {
             statement.setObject(1, room.roomId());
             statement.setString(2, key);
+        }
+    }
+
+    private void saveRoomLocal(UUID roomId, String number) throws SQLException {
+        var sql = "INSERT INTO keys (room_id, number) VALUES (?, ?)";
+
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, roomId);
+            statement.setString(2, number);
         }
     }
 }
