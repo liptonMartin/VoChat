@@ -83,7 +83,7 @@ public class VoChatClient {
         return genericRequest(request, new TypeReference<>() {});
     }
 
-    public CompletableFuture<ChatMessage> sendMessage(
+    public CompletableFuture<ChatMessageDto> sendMessage(
             String jwtToken, UUID roomId, byte[] message, long createdAt
     ) throws JsonProcessingException {
         var url = this.url + "/chat/send?roomId=" + roomId.toString();

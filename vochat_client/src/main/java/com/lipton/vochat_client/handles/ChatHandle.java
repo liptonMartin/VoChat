@@ -3,6 +3,7 @@ package com.lipton.vochat_client.handles;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
+import com.lipton.vochat_client.dto.ChatMessageDto;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.models.ChatMessage;
@@ -175,7 +176,7 @@ public class ChatHandle {
     }
 
     public CompletableFuture<ChatMessage> saveMessageLocal(
-            UUID roomId, ChatMessage chatMessage
+            UUID roomId, ChatMessageDto chatMessageDto
     ) {
         var sql = """
                 INSERT INTO messages
@@ -183,17 +184,18 @@ public class ChatHandle {
                 VALUES (?, ?, ?, ?)
                 """;
 
+        var message = Arrays.toString(chatMessageDto.message());
         try (var statement = connection.prepareStatement(sql)) {
             statement.setObject(1, roomId);
-            statement.setString(2, chatMessage.message());
-            statement.setString(3, chatMessage.senderUsername());
-            statement.setLong(4, chatMessage.createdAt());
+            statement.setString(2, message);
+            statement.setString(3, chatMessageDto.senderUsername());
+            statement.setLong(4, chatMessageDto.createdAt());
         } catch (SQLException e) {
             log.error("Failed to save message local, error: {}", e.getMessage());
             throw new CompletionException(e);
         }
 
-        return CompletableFuture.completedFuture(chatMessage);
+        return CompletableFuture.completedFuture(chatMessageDto.toChatMessage());
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {
