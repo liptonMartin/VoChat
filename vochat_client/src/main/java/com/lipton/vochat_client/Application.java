@@ -3,11 +3,9 @@ package com.lipton.vochat_client;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.configs.ApplicationState;
-import com.lipton.vochat_client.controllers.CreateChatController;
-import com.lipton.vochat_client.controllers.HomeController;
-import com.lipton.vochat_client.controllers.LoginController;
-import com.lipton.vochat_client.controllers.RegisterController;
+import com.lipton.vochat_client.controllers.*;
 import com.lipton.vochat_client.database.DbEngine;
+import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.views.FxmlView;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -137,6 +135,15 @@ public class Application extends javafx.application.Application {
         var loader = new FXMLLoader(Application.class.getResource("create-room-view.fxml"));
         loader.setController(createChatController);
         return new FxmlView(loader, "create room");
+    }
+
+    public FxmlView loadChatView(UUID roomId) {
+        var loader = new FXMLLoader(Application.class.getResource("chat.fxml"));
+
+        var chatHandle = new ChatHandle(getVoChatClient(), getConnection());
+        var controller = new ChatController(this, chatHandle, roomId);
+        loader.setController(controller);
+        return new FxmlView(loader, "Chat " + roomId);
     }
 
     private FxmlView loadCurrentView() {

@@ -46,11 +46,29 @@ public class HomeController {
 
     @FXML
     private void initialize() {
+        chatList.setOnMouseClicked(_ -> {
+            UUID roomId = chatList.getSelectionModel().getSelectedItem();
+            openChat(roomId);
+        });
+
+        newChatList.setOnMouseClicked(_ -> {
+            UUID roomId = newChatList.getSelectionModel().getSelectedItem();
+            openChat(roomId);
+        });
+
+
         fetchRooms();
 
         createRoom.setOnAction(_ -> createRoom());
 
         connect();
+    }
+
+    private void openChat(UUID roomId) {
+        if (roomId != null) {
+            var view = application.loadChatView(roomId);
+            application.refreshPage(view);
+        }
     }
 
     @FXML
