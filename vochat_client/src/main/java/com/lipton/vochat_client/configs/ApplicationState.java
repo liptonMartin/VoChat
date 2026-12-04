@@ -1,7 +1,10 @@
 package com.lipton.vochat_client.configs;
 
+import java.util.UUID;
+
 public class ApplicationState {
     private String jwtToken;
+    private UUID userId;
 
     public ApplicationState() {
     }
@@ -16,5 +19,13 @@ public class ApplicationState {
 
     public void setJwtToken(String jwtToken) {
         this.jwtToken = jwtToken;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    public void setUserId(UUID userId) {
+        this.userId = userId;
     }
 }

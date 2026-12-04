@@ -18,6 +18,8 @@
 
     <Label fx:id="chatLabel"/>
 
+    <Label fx:id="chatInfoLabel"/>
+
     <TextArea fx:id="chatArea"
               editable="false"
               wrapText="true"

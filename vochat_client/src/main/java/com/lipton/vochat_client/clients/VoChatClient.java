@@ -3,14 +3,11 @@ package com.lipton.vochat_client.clients;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lipton.vochat_client.bodies.AcceptRoomBody;
 import com.lipton.vochat_client.bodies.CreateRoomBody;
 import com.lipton.vochat_client.bodies.LoginBody;
-import com.lipton.vochat_client.dto.CreateRoomDto;
-import com.lipton.vochat_client.dto.LoginResponseDto;
+import com.lipton.vochat_client.dto.*;
 import com.lipton.vochat_client.bodies.RegisterBody;
-import com.lipton.vochat_client.dto.RegisterResponseDto;
-import com.lipton.vochat_client.dto.UserDto;
-import javafx.scene.control.ComboBox;
 
 import java.math.BigInteger;
 import java.net.URI;
@@ -110,10 +107,56 @@ public class VoChatClient {
                 });
     }
 
+
+    public CompletableFuture<RoomDto> acceptRoomAsync(
+            String jwtToken, UUID roomId, UUID creatorId, BigInteger powNumber, BigInteger root, BigInteger mod
+    ) throws JsonProcessingException {
+        var url = this.url + "/chat/accept";
+
+        var rawBody = new AcceptRoomBody(roomId, creatorId, powNumber, root, mod);
+        var json = objectMapper.writeValueAsString(rawBody);
+        var body = HttpRequest.BodyPublishers.ofString(json);
+
+        var request = createPostAuthRequest(jwtToken, url, body);
+
+        return client
+                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300)
+                        throw new RuntimeException("Http error: " + response.statusCode());
+
+                    try {
+                        return objectMapper.readValue(response.body(), RoomDto.class);
+                    } catch (JsonProcessingException e) {
+                        throw new CompletionException(e);
+                    }
+                });
+    }
+
     public CompletableFuture<List<UserDto>> getUsersAsync(
             String jwtToken
     ) {
         var url = this.url + "/users";
+
+        var request = createGetAuthRequest(url, jwtToken);
+
+        return client
+                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300)
+                        throw new RuntimeException("Http error: " + response.statusCode());
+
+                    try {
+                        return objectMapper.readValue(response.body(), new TypeReference<>() {
+                        });
+                    } catch (JsonProcessingException e) {
+                        throw new CompletionException(e);
+                    }
+                });
+    }
+
+    public CompletableFuture<RoomDto> getRoomAsync(String jwtToken, UUID roomId) {
+        var url = this.url + "/chat?roomId=" + roomId;
 
         var request = createGetAuthRequest(url, jwtToken);
 

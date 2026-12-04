@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.UUID;
 
@@ -64,6 +65,18 @@ public class Application extends javafx.application.Application {
         }
     }
 
+    public Connection getConnection() {
+        if (engine == null)
+            startEngine(state.getUserId());
+
+        try {
+            return engine.getConnection();
+        } catch (SQLException e) {
+            log.error("Failed to get connection to sqlite");
+            return null;
+        }
+    }
+
     public VoChatClient getVoChatClient() {
         return client;
     }
@@ -78,6 +91,14 @@ public class Application extends javafx.application.Application {
 
     public void setToken(String token) {
         this.state.setJwtToken(token);
+    }
+
+    public UUID getUserId() {
+        return state.getUserId();
+    }
+
+    public void setUserId(UUID userId) {
+        this.state.setUserId(userId);
     }
 
     public void refreshPage() {

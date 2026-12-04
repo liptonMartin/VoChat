@@ -31,6 +31,12 @@ public class DbEngine implements AutoCloseable {
                                 sender_username VARCHAR(256) NOT NULL,
                                 created_at INTEGER NOT NULL
                             );
+                            
+                            CREATE TABLE IF NOT EXISTS keys (
+                                room_id UUID PRIMARY_KEY NOT NULL,
+                                key TEXT,
+                                number TEXT NOT NULL
+                            );
                             """
             );
         } catch (SQLException e) {

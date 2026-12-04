@@ -24,7 +24,7 @@ public class CreateChatController {
     public CreateChatController(Application application) {
         this.application = application;
         this.client = application.getVoChatClient();
-        this.chatHandle = new ChatHandle(this.client);
+        this.chatHandle = new ChatHandle(this.client, application.getConnection());
         this.userHandle = new UserHandle(this.client);
     }
 
