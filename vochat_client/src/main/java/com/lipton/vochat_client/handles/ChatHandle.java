@@ -5,6 +5,7 @@ import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
+import com.lipton.vochat_client.models.ChatMessage;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
@@ -12,9 +13,12 @@ import java.math.BigInteger;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @Slf4j
 public class ChatHandle {
@@ -48,21 +52,22 @@ public class ChatHandle {
                 });
     }
 
-    public void processOpenChat(
-            UUID userId, RoomDto roomDto, String jwtToken
-    ) throws JsonProcessingException, SQLException, OperationNotSupportedException, PartnerNotAcceptRoom {
+    public CompletableFuture<Void> processOpenChat(UUID userId, RoomDto roomDto, String jwtToken) {
         var creatorId = roomDto.creatorId();
 
-        if (userId == creatorId) {
-            processOpenChatCreator(roomDto);
-        }
+        try {
+            if (userId == creatorId) {
+                processOpenChatCreator(roomDto);
+                return CompletableFuture.completedFuture(null);
+            }
 
-        processOpenChatPartner(roomDto, jwtToken);
+            return processOpenChatPartner(roomDto, jwtToken);
+        } catch (PartnerNotAcceptRoom | SQLException | JsonProcessingException e) {
+            throw new CompletionException(e);
+        }
     }
 
-    private void processOpenChatCreator(
-            RoomDto roomDto
-    ) throws SQLException, OperationNotSupportedException, PartnerNotAcceptRoom {
+    private void processOpenChatCreator(RoomDto roomDto) throws PartnerNotAcceptRoom, SQLException {
         if (roomDto.powPartnerNumber() == null) {
             log.info("The partner have not accepted the room yet");
             throw new PartnerNotAcceptRoom();
@@ -84,6 +89,8 @@ public class ChatHandle {
                 return;
 
             number = result.getString("number");
+        } catch (OperationNotSupportedException e) {
+            throw new CompletionException(e);
         }
 
         var bigIntegerNumber = new BigInteger(number);
@@ -92,9 +99,9 @@ public class ChatHandle {
         saveKeyLocal(roomDto.roomId(), key);
     }
 
-    private void processOpenChatPartner(
+    private CompletableFuture<Void> processOpenChatPartner(
             RoomDto roomDto, String jwtToken
-    ) throws JsonProcessingException, SQLException {
+    ) throws JsonProcessingException {
         var roomId = roomDto.roomId();
 
         var number = new BigInteger(numBits, random);
@@ -103,11 +110,56 @@ public class ChatHandle {
         var mod = roomDto.mod();
         var powNumberPartner = root.modPow(number, mod);
 
-        client.acceptRoomAsync(jwtToken, roomId, roomDto.creatorId(), powNumberPartner, root, mod).join();
+        return client
+                .acceptRoomAsync(jwtToken, roomId, roomDto.creatorId(), powNumberPartner, root, mod)
+                .thenAcceptAsync(_ -> {
+                    var powNumber = roomDto.powNumber();
+                    var key = powNumber.modPow(number, mod).toString();
+                    try {
+                        saveKeyLocal(roomId, key);
+                    } catch (SQLException e) {
+                        throw new CompletionException(e);
+                    }
+                });
+    }
 
-        var powNumber = roomDto.powNumber();
-        var key = powNumber.modPow(number, mod).toString();
-        saveKeyLocal(roomId, key);
+    public CompletableFuture<List<ChatMessage>> loadChat(UUID roomId) {
+        var getMessagesSql = "SELECT message, sender_username, created_at FROM messages WHERE room_id = ? LIMIT 50";
+        var getKeySql = "SELECT key FROM keys WHERE room_id = ?";
+
+        try (
+                var statementMessage = connection.prepareStatement(getMessagesSql);
+                var statementKey = connection.prepareStatement(getKeySql)
+        ) {
+            statementMessage.setObject(1, roomId);
+            statementKey.setObject(1, roomId);
+
+            var messagesResult = statementMessage.executeQuery();
+            var keyResult = statementKey.executeQuery();
+
+            if (!keyResult.next()) {
+                log.error("The system version is inconsistent (key does not exist)");
+                throw new OperationNotSupportedException("The room not in SQLite local base");
+            }
+
+            var key = keyResult.getString("key");
+
+            var messages = new ArrayList<ChatMessage>();
+
+            while (messagesResult.next()) {
+                var message = messagesResult.getString("message");
+                var senderUsername = messagesResult.getString("sender_username");
+                var createdAt = messagesResult.getLong("created_at");
+
+                // TODO: decrypt
+                var chatMessage = new ChatMessage(message, senderUsername, createdAt);
+                messages.add(chatMessage);
+            }
+
+            return CompletableFuture.completedFuture(messages);
+        } catch (SQLException | OperationNotSupportedException e) {
+            throw new CompletionException(e);
+        }
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {

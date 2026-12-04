@@ -51,31 +51,22 @@ public class ChatController {
     private void initialize() {
         chatLabel.setText("Room " + roomId.toString());
 
+        var userId = application.getUserId();
+        var jwtToken = application.getToken();
         client
                 .getRoomAsync(application.getToken(), roomId)
-                .whenComplete((roomDto, error) -> {
+                .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
+                .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
+                .whenComplete((chatMessages, error) -> {
                     Platform.runLater(() -> {
                         if (error != null) {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
-                            return;
                         }
 
-                        var userId = application.getUserId();
-                        try {
-                            chatHandle.processOpenChat(userId, roomDto, application.getToken());
-                        } catch (JsonProcessingException e) {
-                            chatInfoLabel.setText("Ошибка при открытии комнаты: " + e.getMessage());
-                            return;
-                        } catch (SQLException e) {
-                            chatInfoLabel.setText("Ошибка при обращении к локальной базе данных: " + e.getSQLState());
-                            return;
-                        } catch (OperationNotSupportedException e) {
-                            chatInfoLabel.setText("Внутренняя ошибка: " + e.getMessage());
-                            return;
-                        } catch (PartnerNotAcceptRoom e) {
-                            chatInfoLabel.setText("Собеседник еще не принял приглашение на открытие чата");
-                            return;
-                        }
+                        var messages = chatMessages.stream().map(
+                                c -> c.createdAt() + ":" + c.senderUsername() + ":" + c.message()
+                        ).toList();
+                        chatArea.setText(String.join("\n", messages));
                     });
 
 
@@ -87,7 +78,7 @@ public class ChatController {
     @FXML
     private void sendMessage() {
 
+
+
     }
-
-
 }
