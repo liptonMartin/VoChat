@@ -148,7 +148,7 @@ public class ChatHandle {
         var creatorId = roomEntity.getCreatorId();
         var partnerId = roomEntity.getPartnerId();
 
-        if (userId != creatorId && userId != partnerId)
+        if (!Objects.equals(userId, creatorId) && !Objects.equals(userId, partnerId))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User don't have permissions for get this room");
 
         return roomEntity.toRoomDto();
