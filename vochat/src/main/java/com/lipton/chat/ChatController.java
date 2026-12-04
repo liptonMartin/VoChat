@@ -73,8 +73,14 @@ public class ChatController {
     }
 
     @PostMapping("/send")
-    public ResponseEntity<Void> sendMessage(@Valid @RequestBody SendMessageBody body, @Valid @RequestParam UUID roomId) {
-        chatHandle.publishMessage(roomId, body.message());
+    public ResponseEntity<Void> sendMessage(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessageBody body, @Valid @RequestParam UUID roomId
+    ) {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        chatHandle.publishMessage(roomId, UUID.fromString(userId), body.message(), body.createdAt());
 
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }

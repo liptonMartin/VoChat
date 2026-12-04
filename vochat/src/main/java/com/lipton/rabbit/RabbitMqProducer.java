@@ -1,5 +1,6 @@
 package com.lipton.rabbit;
 
+import com.lipton.rabbit.payloads.RabbitPayload;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,8 +16,8 @@ public class RabbitMqProducer {
     @Value("${spring.rabbitmq.exchangeName}")
     private String exchangeName;
 
-    public void send(UUID roomId, byte[] message) {
-        rabbitTemplate.convertAndSend(exchangeName, roomId.toString(), message);
+    public void send(UUID roomId, RabbitPayload payload) {
+        rabbitTemplate.convertAndSend(exchangeName, roomId.toString(), payload);
     }
 
 }

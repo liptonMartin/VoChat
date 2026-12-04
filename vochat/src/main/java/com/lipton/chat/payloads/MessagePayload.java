@@ -2,5 +2,9 @@ package com.lipton.chat.payloads;
 
 import com.lipton.ws.models.WsPayload;
 
-public record MessagePayload(byte[] message) implements WsPayload {
+import java.util.UUID;
+
+public record MessagePayload(
+        UUID senderId, String senderUsername, byte[] message, long createdAt
+) implements WsPayload {
 }

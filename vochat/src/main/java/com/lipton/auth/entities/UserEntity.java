@@ -17,6 +17,7 @@ public class UserEntity {
     private UUID userId;
 
     @Column(nullable = false, unique = true, length = 255)
+    @Getter
     private String username;
 
     @Column(nullable = false, length = 255)

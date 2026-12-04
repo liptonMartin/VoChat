@@ -1,7 +1,8 @@
 package com.lipton.rabbit;
 
 import com.lipton.chat.app.ChatHandle;
-import com.rabbitmq.client.Channel;
+import com.lipton.rabbit.payloads.RabbitMessagePayload;
+import com.lipton.rabbit.payloads.RabbitPayload;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -20,21 +21,20 @@ public class RabbitMqConsumer {
 
     @RabbitListener(queues = "#{messageQueueNames}")
     public void consume(
-            byte[] message,
-            Channel channel,
-            @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag,
+            RabbitPayload payload,
+
             @Header(AmqpHeaders.RECEIVED_ROUTING_KEY) UUID roomId,
             @Header(AmqpHeaders.CONSUMER_QUEUE) String queue
-    ) {
-        log.info("[{}] Handle roomID: {}, message: {}", queue, roomId, message);
+    ) throws IOException {
+        if (payload instanceof RabbitMessagePayload(
+                byte[] message, UUID senderId, String senderUsername, long createdAt
+        )) {
 
-        try {
-            chatHandle.sendMessage(roomId, message);
-        } catch (IOException e) {
-            // TODO: надо не забыть доделать!
-            log.error("PLEASE HANDLE THIS BRANCH! ERROR WHILE SEND MESSAGE");
+            log.info("[{}] Handle roomID: {}, senderId: {}", queue, roomId, senderId);
+
+            chatHandle.sendMessage(roomId, senderId, senderUsername, message, createdAt);
         }
 
+        log.error("Error consume message from rabbit. Invalid payload in queue {}!", queue);
     }
-
 }

@@ -42,4 +42,8 @@ public class SessionRegistry {
             log.error("Error while removing session from registries: {}, key {}", e.getMessage(), id);
         }
     }
+
+    public boolean isExist(UUID id) {
+        return sessions.containsKey(id);
+    }
 }

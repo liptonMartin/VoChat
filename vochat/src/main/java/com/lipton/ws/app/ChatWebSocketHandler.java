@@ -17,6 +17,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import java.io.IOException;
 import java.security.Principal;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -26,6 +27,14 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final Clock clock;
     private final SessionRegistry registry;
     private final ObjectMapper mapper;
+
+    public boolean isAllOnline(UUID[] userIds) {
+        for (var userId : userIds)
+            if (!registry.isExist(userId))
+                return false;
+
+        return true;
+    }
 
     public void sendMessage(@NonNull UUID userId, @NonNull WsMessage wsMessage) throws IOException {
         var session = registry.get(userId);
