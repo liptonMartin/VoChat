@@ -1,12 +1,15 @@
 package com.lipton.vochat_client.controllers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
+import com.lipton.vochat_client.payloads.MessagePayload;
+import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -23,6 +26,8 @@ import java.util.UUID;
 
 @Slf4j
 public class ChatController {
+    private final ObjectMapper mapper = new ObjectMapper();
+
     private final Application application;
     private final VoChatClient client;
     private final WsVoChatClient wsClient;
@@ -58,6 +63,24 @@ public class ChatController {
 
         var userId = application.getUserId();
         var jwtToken = application.getToken();
+
+
+        application.subscribeToWs(roomId.toString(), message -> {
+                    try {
+                        var wsMessage = mapper.readValue(message, WsMessage.class);
+                        if (wsMessage.payload() instanceof MessagePayload payload) {
+                            var chatMessageDto = payload.toChatMessageDto(roomId);
+                            chatHandle.saveMessageLocal(roomId, chatMessageDto);
+                        } else {
+                            log.info("ws[{}}]: skip handle {}", roomId, wsMessage.payload().getClass());
+                        }
+                    } catch (JsonProcessingException e) {
+                        chatLabel.setText("Internal server error: " + e.getMessage());
+                        log.error("Failed to parse server ws response: {}", e.getMessage());
+                    }
+                }
+        );
+
         client
                 .getRoomAsync(application.getToken(), roomId)
                 .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
