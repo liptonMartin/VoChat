@@ -70,7 +70,13 @@ public class ChatController {
                         var wsMessage = mapper.readValue(message, WsMessage.class);
                         if (wsMessage.payload() instanceof MessagePayload payload) {
                             var chatMessageDto = payload.toChatMessageDto(roomId);
-                            chatHandle.saveMessageLocal(roomId, chatMessageDto);
+                            chatHandle.saveMessageLocal(roomId, chatMessageDto).thenApply(chatMessage -> {
+                                        Platform.runLater(() -> {
+                                            chatArea.appendText(chatMessage.toString());
+                                        });
+                                        return null;
+                                    }
+                            );
                         } else {
                             log.info("ws[{}}]: skip handle {}", roomId, wsMessage.payload().getClass());
                         }
