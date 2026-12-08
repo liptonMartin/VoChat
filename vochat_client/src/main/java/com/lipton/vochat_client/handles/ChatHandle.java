@@ -109,6 +109,9 @@ public class ChatHandle {
         var mod = roomDto.mod();
         var powNumberPartner = root.modPow(number, mod);
 
+        if (safeIsExistRoom(roomId))
+            safeCreateRoomForPartnerLocal(roomId, number.toString());
+
         return client
                 .acceptRoomAsync(jwtToken, roomId, roomDto.creatorId(), powNumberPartner, root, mod)
                 .thenAcceptAsync(_ -> {
@@ -245,6 +248,48 @@ public class ChatHandle {
         try (var statement = connection.prepareStatement(sql)) {
             statement.setString(1, key);
             statement.setObject(2, roomId);
+
+            statement.execute();
+        }
+    }
+
+    private boolean safeIsExistRoom(UUID roomId) {
+        try {
+            return isExistRoom(roomId);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private boolean isExistRoom(UUID roomId) throws SQLException {
+        var sql = "SELECT room_id FROM keys WHERE room_id = ?";
+
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, roomId);
+
+            var result = statement.executeQuery();
+            if (result.next())
+                return true;
+        }
+
+        return false;
+    }
+
+
+    private void safeCreateRoomForPartnerLocal(UUID roomId, String number) {
+        try {
+            createRoomForPartnerLocal(roomId, number);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void createRoomForPartnerLocal(UUID roomId, String number) throws SQLException {
+        var sql = "INSERT INTO keys (room_id, number) VALUES (?, ?)";
+
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, roomId);
+            statement.setString(2, number);
 
             statement.execute();
         }
