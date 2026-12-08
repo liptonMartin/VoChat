@@ -1,6 +1,8 @@
 package com.lipton.common.configs;
 
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +20,13 @@ public class RabbitMqConfig {
 
     @Value("${spring.rabbitmq.queues}")
     private int queues;
+
+    @Bean
+    public MessageConverter rabbitMessageConverter() {
+        return new JacksonJsonMessageConverter(
+                "com.lipton.rabbit.payloads"
+        );
+    }
 
     @Bean
     public CustomExchange messagesExchange() {
