@@ -32,7 +32,7 @@ public class Application extends javafx.application.Application {
     private WsVoChatClient wsClient = new WsVoChatClient();
 
     private DbEngine engine;
-    private WsHandle wsHandle;
+    private final WsHandle wsHandle = new WsHandle(this.wsClient);
 
     private RegisterController registerController = new RegisterController(this);
     private LoginController loginController = new LoginController(this);
