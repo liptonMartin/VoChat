@@ -239,6 +239,8 @@ public class ChatHandle {
         try (var statement = connection.prepareStatement(sql)) {
             statement.setObject(1, roomId);
             statement.setString(2, number);
+
+            statement.execute();
         }
     }
 
