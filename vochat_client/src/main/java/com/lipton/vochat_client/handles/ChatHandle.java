@@ -190,12 +190,44 @@ public class ChatHandle {
             statement.setString(2, message);
             statement.setString(3, chatMessageDto.senderUsername());
             statement.setLong(4, chatMessageDto.createdAt());
+
+            statement.execute();
         } catch (SQLException e) {
             log.error("Failed to save message local, error: {}", e.getMessage());
             throw new CompletionException(e);
         }
 
         return CompletableFuture.completedFuture(chatMessageDto.toChatMessage());
+    }
+
+    public void processPartnerAcceptRoom(
+            UUID roomId, BigInteger powPartnerPow, BigInteger mod
+    ) throws SQLException, OperationNotSupportedException {
+        var sql = "SELECT number FROM keys WHERE room_id = ?";
+
+        String numberString;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, roomId);
+
+            var result = statement.executeQuery();
+            if (!result.next()) {
+                log.error("The system version is inconsistent: partner accept room, but creator don't save to local db");
+                throw new OperationNotSupportedException("The room not in SQLite local base");
+            }
+
+            numberString = result.getString("number");
+        }
+
+        var number = new BigInteger(numberString);
+        var key = powPartnerPow.modPow(number, mod);
+
+        sql = "UPDATE keys SET key = ? WHERE room_id = ?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, key.toString());
+            statement.setObject(2, roomId);
+
+            statement.execute();
+        }
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {

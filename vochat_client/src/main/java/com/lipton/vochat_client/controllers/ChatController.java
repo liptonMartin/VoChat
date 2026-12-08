@@ -8,6 +8,7 @@ import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
+import com.lipton.vochat_client.payloads.AcceptRoomPayload;
 import com.lipton.vochat_client.payloads.MessagePayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
@@ -19,6 +20,7 @@ import javafx.scene.control.TextField;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -64,29 +66,6 @@ public class ChatController {
         var userId = application.getUserId();
         var jwtToken = application.getToken();
 
-
-        application.subscribeToWs(roomId.toString(), message -> {
-                    try {
-                        var wsMessage = mapper.readValue(message, WsMessage.class);
-                        if (wsMessage.payload() instanceof MessagePayload payload) {
-                            var chatMessageDto = payload.toChatMessageDto(roomId);
-                            chatHandle.saveMessageLocal(roomId, chatMessageDto).thenApply(chatMessage -> {
-                                        Platform.runLater(() -> {
-                                            chatArea.appendText(chatMessage.toString());
-                                        });
-                                        return null;
-                                    }
-                            );
-                        } else {
-                            log.info("ws[{}}]: skip handle {}", roomId, wsMessage.payload().getClass());
-                        }
-                    } catch (JsonProcessingException e) {
-                        chatLabel.setText("Internal server error: " + e.getMessage());
-                        log.error("Failed to parse server ws response: {}", e.getMessage());
-                    }
-                }
-        );
-
         client
                 .getRoomAsync(application.getToken(), roomId)
                 .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
@@ -103,6 +82,45 @@ public class ChatController {
 
 
                 });
+
+        application.subscribeToWs(roomId.toString(), message -> {
+                    try {
+                        var wsMessage = mapper.readValue(message, WsMessage.class);
+                        if (wsMessage.payload() instanceof MessagePayload payload) {
+                            var chatMessageDto = payload.toChatMessageDto(roomId); // FIXME: room_id должен передаваться, иначе непонятно в какой именно чат было отправлено сообщение
+                            chatHandle.saveMessageLocal(roomId, chatMessageDto).thenApply(chatMessage -> {
+                                        Platform.runLater(() -> {
+                                            chatArea.appendText(chatMessage.toString());
+                                        });
+                                        return null;
+                                    }
+                            );
+                        }
+                        if (wsMessage.payload() instanceof AcceptRoomPayload(
+                                UUID id, String partnerNumber, String mod1
+                        )) {
+                            if (id != roomId) {
+                                log.info("ws[{}}]: skip accept room payload, because other room {}", roomId, id);
+                                return;
+                            }
+
+                            var powPartnerNumber = new BigInteger(partnerNumber);
+                            var mod = new BigInteger(mod1);
+                            try {
+                                chatHandle.processPartnerAcceptRoom(roomId, powPartnerNumber, mod);
+                            } catch (SQLException | OperationNotSupportedException e) {
+                                log.error("Failed to process partner accept room: {}", e.getMessage());
+                            }
+
+                        } else {
+                            log.info("ws[{}}]: skip handle {}", roomId, wsMessage.payload().getClass());
+                        }
+                    } catch (JsonProcessingException e) {
+                        chatInfoLabel.setText("Internal server error: " + e.getMessage());
+                        log.error("Failed to parse server ws response: {}", e.getMessage());
+                    }
+                }
+        );
 
         sendMessageButton.setOnAction(_ -> sendMessage());
     }
