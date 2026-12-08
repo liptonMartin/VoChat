@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 public record WsMessage(
         @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXTERNAL_PROPERTY, property = "type")
         @JsonSubTypes({
-                @JsonSubTypes.Type(value = NewRoomPayload.class, name = "NEW_CHAT")
+                @JsonSubTypes.Type(value = NewRoomPayload.class, name = "NEW_CHAT"),
+                @JsonSubTypes.Type(value = MessagePayload.class, name = "MESSAGE"),
+                @JsonSubTypes.Type(value = AcceptRoomPayload.class, name = "ACCEPT_ROOM")
         }) WsPayload payload
 ) {
 }
