@@ -74,6 +74,7 @@ public class ChatController {
                     Platform.runLater(() -> {
                         if (error != null) {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
+                            return;
                         }
 
                         var messages = chatMessages.stream().map(ChatMessage::toString).toList();
