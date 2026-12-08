@@ -37,7 +37,6 @@ public class Application extends javafx.application.Application {
     private RegisterController registerController = new RegisterController(this);
     private LoginController loginController = new LoginController(this);
     private HomeController homeContoller = new HomeController(this);
-    private CreateChatController createChatController = new CreateChatController(this);
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -152,6 +151,7 @@ public class Application extends javafx.application.Application {
 
     public FxmlView loadCreateRoomView() {
         var loader = new FXMLLoader(Application.class.getResource("create-room-view.fxml"));
+        var createChatController = new CreateChatController(this);
         loader.setController(createChatController);
         return new FxmlView(loader, "create room");
     }
