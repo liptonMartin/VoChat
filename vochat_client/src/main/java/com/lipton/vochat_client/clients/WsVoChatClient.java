@@ -69,6 +69,25 @@ public class WsVoChatClient {
                 });
     }
 
+    public void disconnect() {
+        WebSocket ws = this.webSocket;
+
+        if (ws == null) {
+            log.warn("Failed to disconnect, because ws not started");
+            return;
+        }
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "Client disconnected")
+                .thenAccept(_ -> {
+                    this.webSocket = null;
+                    log.info("Close frame sent");
+                })
+                .exceptionally(error -> {
+                    log.error("Failed to close WebSocket", error);
+                    ws.abort();
+                    return null;
+                });
+    }
+
     public void send(String message) {
         if (webSocket == null) {
             log.error("The web socket is null!");

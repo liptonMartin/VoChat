@@ -6,11 +6,13 @@ import com.lipton.vochat_client.configs.ApplicationState;
 import com.lipton.vochat_client.controllers.*;
 import com.lipton.vochat_client.database.DbEngine;
 import com.lipton.vochat_client.handles.ChatHandle;
+import com.lipton.vochat_client.handles.WsHandle;
 import com.lipton.vochat_client.views.FxmlView;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -18,6 +20,7 @@ import java.io.UncheckedIOException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 @Slf4j
 public class Application extends javafx.application.Application {
@@ -29,6 +32,7 @@ public class Application extends javafx.application.Application {
     private WsVoChatClient wsClient = new WsVoChatClient();
 
     private DbEngine engine;
+    private WsHandle wsHandle;
 
     private RegisterController registerController = new RegisterController(this);
     private LoginController loginController = new LoginController(this);
@@ -52,6 +56,9 @@ public class Application extends javafx.application.Application {
             engine.close();
             engine = null;
         }
+        if (wsClient != null) {
+            wsClient.disconnect();
+        }
     }
 
     public void startEngine(UUID userId) {
@@ -73,6 +80,18 @@ public class Application extends javafx.application.Application {
             log.error("Failed to get connection to sqlite");
             return null;
         }
+    }
+
+    public void startWs() {
+        wsHandle.start(getToken());
+    }
+
+    public void subscribeToWs(String key, Consumer<String> onMessage) {
+        wsHandle.subscribe(key, onMessage);
+    }
+
+    public void unsubscribeToWs(String key) {
+        wsHandle.unsubscribe(key);
     }
 
     public VoChatClient getVoChatClient() {

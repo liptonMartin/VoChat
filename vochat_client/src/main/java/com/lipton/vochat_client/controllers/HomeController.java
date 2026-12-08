@@ -6,6 +6,7 @@ import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.dto.RoomDto;
+import com.lipton.vochat_client.handles.WsHandle;
 import com.lipton.vochat_client.payloads.NewRoomPayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
@@ -14,19 +15,21 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.UUID;
 
+@Slf4j
 public class HomeController {
     private final ObjectMapper mapper = new ObjectMapper();
     private final Application application;
     private final VoChatClient client;
-    private final WsVoChatClient wsClient;
+
+    private final String WS_KEY = "home_controller_key";
 
     public HomeController(Application application) {
         this.application = application;
         this.client = application.getVoChatClient();
-        this.wsClient = application.getWsVoChatClient();
     }
 
     @FXML
@@ -67,6 +70,7 @@ public class HomeController {
     private void openChat(UUID roomId) {
         if (roomId != null) {
             var view = application.loadChatView(roomId);
+            application.unsubscribeToWs(WS_KEY);
             application.refreshPage(view);
         }
     }
@@ -107,28 +111,28 @@ public class HomeController {
 
     @FXML
     private void connect() {
-        var token = application.getToken();
-
-        wsClient.connect(token, message ->
+        application.subscribeToWs(WS_KEY, message ->
                 Platform.runLater(() -> {
-                    try {
-                        var wsMessage = mapper.readValue(message, WsMessage.class);
-
-                        switch (wsMessage.payload()) {
-                            case NewRoomPayload newRoom -> newChatList.getItems().add(newRoom.roomId());
-                            default -> chatLabel.setText("Internal server error (invalid payload from server)");
+                            try {
+                                var wsMessage = mapper.readValue(message, WsMessage.class);
+                                if (wsMessage.payload() instanceof NewRoomPayload payload) {
+                                    log.info("ws[{}]: starting handle NewRoomPayload", WS_KEY);
+                                    newChatList.getItems().add(payload.roomId());
+                                } else {
+                                    log.info("ws[{}}]: skip handle {}", WS_KEY, wsMessage.payload().getClass());
+                                }
+                            } catch (JsonProcessingException e) {
+                                chatLabel.setText("Internal server error: " + e.getMessage());
+                            }
                         }
-                    } catch (JsonProcessingException e) {
-                        chatLabel.setText("Internal server error: " + e.getMessage());
-                    }
-                })
+                )
         );
     }
 
     @FXML
     private void createRoom() {
         var view = this.application.loadCreateRoomView();
+        application.unsubscribeToWs(WS_KEY);
         this.application.refreshPage(view);
     }
-
 }

@@ -71,6 +71,7 @@ public class LoginController {
                             application.setToken(response.token());
                             application.setUserId(response.userId());
                             application.startEngine(response.userId());
+                            application.startWs();
                             application.refreshPage();
                         });
                     });
