@@ -29,15 +29,17 @@ public class DbEngine implements AutoCloseable {
                                 message TEXT NOT NULL,
                                 sender_username VARCHAR(256) NOT NULL,
                                 created_at INTEGER NOT NULL
-                            );
-                            
+                            )
+                            """
+            );
+
+            statement.execute("""
                             CREATE TABLE IF NOT EXISTS keys (
-                                room_id UUID PRIMARY_KEY NOT NULL,
+                                room_id UUID PRIMARY KEY NOT NULL,
                                 key TEXT,
                                 number TEXT NOT NULL
                             );
-                            """
-            );
+                    """);
         } catch (SQLException e) {
             close();
             throw e;
