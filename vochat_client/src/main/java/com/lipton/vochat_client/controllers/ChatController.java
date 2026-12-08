@@ -136,12 +136,15 @@ public class ChatController {
         chatHandle
                 .sendMessage(token, message, roomId)
                 .whenComplete((chatMessage, error) -> {
-                    if (error != null) {
-                        chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
-                    }
+                    Platform.runLater(() -> {
+                        if (error != null) {
+                            chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
+                        }
 
-                    var chatMessageString = chatArea.getText().isEmpty() ? "" : "\n" + chatMessage.toString();
-                    chatArea.appendText(chatMessageString);
+                        var chatMessageString = chatArea.getText().isEmpty() ? "" : "\n" + chatMessage.toString();
+                        chatArea.appendText(chatMessageString);
+                    });
+
                 });
     }
 
