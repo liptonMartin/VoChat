@@ -109,7 +109,7 @@ public class ChatHandle {
         var mod = roomDto.mod();
         var powNumberPartner = root.modPow(number, mod);
 
-        if (safeIsExistRoom(roomId))
+        if (!safeIsExistRoom(roomId))
             safeCreateRoomForPartnerLocal(roomId, number.toString());
 
         return client
