@@ -87,7 +87,7 @@ public class ChatHandle {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error while updating room");
         }
 
-        var acceptRoomPayload = new AcceptRoomPayload(roomId, powNumber.toString());
+        var acceptRoomPayload = new AcceptRoomPayload(roomId, powNumber.toString(), mod.toString());
         var wsMessage = new WsMessage(acceptRoomPayload);
 
         wsChatHandler.sendMessage(creatorId, wsMessage);
