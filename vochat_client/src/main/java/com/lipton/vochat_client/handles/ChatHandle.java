@@ -55,7 +55,7 @@ public class ChatHandle {
         var creatorId = roomDto.creatorId();
 
         try {
-            if (userId == creatorId) {
+            if (Objects.equals(userId, creatorId)) {
                 processOpenChatCreator(roomDto);
                 return CompletableFuture.completedFuture(null);
             }
