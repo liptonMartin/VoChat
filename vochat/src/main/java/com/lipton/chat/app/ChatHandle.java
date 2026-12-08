@@ -109,7 +109,7 @@ public class ChatHandle {
     public List<RoomDto> fetchNewRooms(UUID userId) {
         log.info("[{}] Starting fetch new rooms", userId);
 
-        var newRooms = roomRepository.findByPartnerIdAndPartnerPowNumberIsNull(userId);
+        var newRooms = roomRepository.findNewRooms(userId);
 
         log.info("[{}] Successfully fetched new rooms", userId);
 
