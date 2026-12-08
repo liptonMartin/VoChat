@@ -88,7 +88,7 @@ public class HomeController {
                             return;
                         }
 
-                        var list = FXCollections.observableList(response.stream().map(RoomDto::roomId).toList());
+                        var list = FXCollections.observableArrayList(response.stream().map(RoomDto::roomId).toList());
                         newChatList.setItems(list);
                     });
                 });
@@ -102,7 +102,7 @@ public class HomeController {
                             return;
                         }
 
-                        var list = FXCollections.observableList(response.stream().map(RoomDto::roomId).toList());
+                        var list = FXCollections.observableArrayList(response.stream().map(RoomDto::roomId).toList());
                         chatList.setItems(list);
                     });
                 });
