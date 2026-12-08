@@ -36,7 +36,9 @@ public class ChatController {
     }
 
     @PostMapping("/accept")
-    public ResponseEntity<RoomDto> accept(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AcceptRoomBody body) {
+    public ResponseEntity<RoomDto> accept(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AcceptRoomBody body
+    ) throws IOException {
         var userId = Optional
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));

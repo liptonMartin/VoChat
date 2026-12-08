@@ -5,6 +5,7 @@ import com.lipton.auth.repository.UserRepository;
 import com.lipton.chat.entities.RoomEntity;
 import com.lipton.chat.models.ChatMessageDto;
 import com.lipton.chat.models.RoomDto;
+import com.lipton.chat.payloads.AcceptRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
 import com.lipton.chat.repository.RoomRepository;
@@ -67,7 +68,7 @@ public class ChatHandle {
     @Transactional
     public RoomDto acceptRoom(
             UUID roomId, UUID partnerId, UUID creatorId, BigInteger powNumber, BigInteger root, BigInteger mod
-    ) {
+    ) throws IOException {
         log.info("[{}] Starting accept room {}", partnerId, roomId);
         var roomEntity = roomRepository
                 .findById(roomId)
@@ -85,6 +86,11 @@ public class ChatHandle {
             log.error("[user: {}][room: {}] Failed to updated in DB", partnerId, roomId);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Error while updating room");
         }
+
+        var acceptRoomPayload = new AcceptRoomPayload(roomId, powNumber.toString());
+        var wsMessage = new WsMessage(acceptRoomPayload);
+
+        wsChatHandler.sendMessage(creatorId, wsMessage);
 
         log.info("[user: {}][room: {}] Successfully accepted room", partnerId, roomId);
         return roomDto;
