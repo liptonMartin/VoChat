@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import javax.naming.OperationNotSupportedException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -94,7 +96,14 @@ public class ChatHandle {
         }
 
         var bigIntegerNumber = new BigInteger(number);
-        var key = bigIntegerNumber.modPow(roomDto.powPartnerNumber(), roomDto.mod()).toString();
+        var powNumberNumber = bigIntegerNumber.modPow(roomDto.powPartnerNumber(), roomDto.mod()).toString();
+        byte[] key;
+        try {
+            key = MessageDigest.getInstance("MD5").digest(powNumberNumber.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException e) {
+            log.error("Internal client error: no algo MD5 for hash key");
+            throw new RuntimeException(e);
+        }
 
         saveKeyLocal(roomDto.roomId(), key);
     }
@@ -119,7 +128,7 @@ public class ChatHandle {
                     var powNumber = roomDto.powNumber();
                     var key = powNumber.modPow(number, mod).toString();
                     try {
-                        saveKeyLocal(roomId, key);
+                        saveKeyLocal(roomId, key.getBytes(StandardCharsets.UTF_8));
                     } catch (SQLException e) {
                         throw new CompletionException(e);
                     }
@@ -241,7 +250,9 @@ public class ChatHandle {
         }
     }
 
-    private void saveKeyLocal(UUID roomId, String key) throws SQLException {
+    private void saveKeyLocal(UUID roomId, byte[] keyBytes) throws SQLException {
+        var key = new String(keyBytes, StandardCharsets.UTF_8);
+
         var sql = "UPDATE keys SET key = ? WHERE room_id = ?";
 
         try (var statement = connection.prepareStatement(sql)) {
