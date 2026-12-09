@@ -141,7 +141,7 @@ public class ChatController {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
                         }
 
-                        var chatMessageString = chatArea.getText().isEmpty() ? "" : "\n" + chatMessage.toString();
+                        var chatMessageString = chatArea.getText().isEmpty() ? "" : "\n" + chatMessage.message();
                         chatArea.appendText(chatMessageString);
                     });
 

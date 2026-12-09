@@ -187,7 +187,7 @@ public class ChatHandle {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        var message = Arrays.toString(chatMessageDto.message());
+        var message = new String(chatMessageDto.message(), StandardCharsets.UTF_8);
         try (var statement = connection.prepareStatement(sql)) {
             statement.setObject(1, roomId);
             statement.setString(2, message);
