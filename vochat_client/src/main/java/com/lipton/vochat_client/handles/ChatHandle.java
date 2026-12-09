@@ -2,6 +2,7 @@ package com.lipton.vochat_client.handles;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lipton.vochat_client.clients.VoChatClient;
+import com.lipton.vochat_client.crypto.context.CryptoContext;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
 import com.lipton.vochat_client.dto.ChatMessageDto;
 import com.lipton.vochat_client.dto.RoomDto;
@@ -164,8 +165,13 @@ public class ChatHandle {
         }
     }
 
-    public CompletableFuture<ChatMessage> sendMessage(String token, String message, UUID roomId) {
-        var encrypted = message.getBytes(StandardCharsets.UTF_8); // TODO: encrypt message
+
+    public CompletableFuture<byte[]> encryptMessageAsync(CryptoContext context, String message) {
+        var bytes = message.getBytes(StandardCharsets.UTF_8);
+        return context.encryptAsync(bytes);
+    }
+
+    public CompletableFuture<ChatMessage> sendMessage(String token, byte[] encrypted, UUID roomId) {
         var createdAt = Instant.now().toEpochMilli();
 
         try {

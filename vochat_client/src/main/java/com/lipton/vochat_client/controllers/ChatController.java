@@ -5,6 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.clients.WsVoChatClient;
+import com.lipton.vochat_client.crypto.configs.Rc6Config;
+import com.lipton.vochat_client.crypto.context.CryptoContext;
+import com.lipton.vochat_client.crypto.models.EncryptMode;
+import com.lipton.vochat_client.crypto.models.PaddingMode;
+import com.lipton.vochat_client.database.Repository;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
@@ -29,11 +34,14 @@ import java.util.UUID;
 @Slf4j
 public class ChatController {
     private final ObjectMapper mapper = new ObjectMapper();
+    private Rc6Config config;
+    private CryptoContext cryptoContext;
 
     private final Application application;
     private final VoChatClient client;
     private final WsVoChatClient wsClient;
     private final ChatHandle chatHandle;
+    private final Repository repository;
     private final UUID roomId;
 
     public ChatController(Application application, ChatHandle chatHandle, UUID roomId) {
@@ -41,6 +49,7 @@ public class ChatController {
         this.client = application.getVoChatClient();
         this.wsClient = application.getWsVoChatClient();
         this.chatHandle = chatHandle;
+        this.repository = new Repository(this.application.getConnection());
         this.roomId = roomId;
     }
 
@@ -80,9 +89,19 @@ public class ChatController {
                         var messages = chatMessages.stream().map(ChatMessage::toString).toList();
                         chatArea.setText(String.join("\n", messages));
                     });
-
-
                 });
+
+        try {
+            var key = repository.getKey(roomId);
+            // TODO: нужно это сделать на уровне создания комнаты
+            this.config = new Rc6Config(key.getBytes(StandardCharsets.UTF_8));
+            this.cryptoContext = new CryptoContext(config, EncryptMode.ECB, PaddingMode.ANSI_X923, new byte[32]);
+        } catch (SQLException e) {
+            Platform.runLater(() -> {
+                chatInfoLabel.setText("Ключ еще не создан. Нужно обменятся ключами с другим пользователем");
+            });
+        }
+
 
         application.subscribeToWs(roomId.toString(), message -> {
                     try {
@@ -134,8 +153,9 @@ public class ChatController {
 
         var token = application.getToken();
         chatHandle
-                .sendMessage(token, message, roomId)
-                .whenComplete((chatMessage, error) -> {
+                .encryptMessageAsync(cryptoContext, message)
+                .thenCompose(encrypted -> chatHandle.sendMessage(token, encrypted, roomId))
+                .whenComplete((_, error) -> {
                     Platform.runLater(() -> {
                         if (error != null) {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
