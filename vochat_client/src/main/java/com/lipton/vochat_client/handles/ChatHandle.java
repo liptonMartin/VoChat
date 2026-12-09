@@ -96,10 +96,10 @@ public class ChatHandle {
         }
 
         var bigIntegerNumber = new BigInteger(number);
-        var powNumberNumber = bigIntegerNumber.modPow(roomDto.powPartnerNumber(), roomDto.mod()).toString();
+        var keyData = bigIntegerNumber.modPow(roomDto.powPartnerNumber(), roomDto.mod()).toString();
         byte[] key;
         try {
-            key = MessageDigest.getInstance("MD5").digest(powNumberNumber.getBytes(StandardCharsets.UTF_8));
+            key = MessageDigest.getInstance("MD5").digest(keyData.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {
             log.error("Internal client error: no algo MD5 for hash key");
             throw new RuntimeException(e);
@@ -126,10 +126,14 @@ public class ChatHandle {
                 .acceptRoomAsync(jwtToken, roomId, roomDto.creatorId(), powNumberPartner, root, mod)
                 .thenAcceptAsync(_ -> {
                     var powNumber = roomDto.powNumber();
-                    var key = powNumber.modPow(number, mod).toString();
+                    var keyData = powNumber.modPow(number, mod).toString();
                     try {
-                        saveKeyLocal(roomId, key.getBytes(StandardCharsets.UTF_8));
+                        var key = MessageDigest.getInstance("MD5").digest(keyData.getBytes(StandardCharsets.UTF_8));
+                        saveKeyLocal(roomId, key);
                     } catch (SQLException e) {
+                        throw new CompletionException(e);
+                    } catch (NoSuchAlgorithmException e) {
+                        log.error("Internal client error: failed to save key, invalid algo MG5");
                         throw new CompletionException(e);
                     }
                 });
