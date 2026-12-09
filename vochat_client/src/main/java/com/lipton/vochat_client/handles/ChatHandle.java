@@ -167,21 +167,19 @@ public class ChatHandle {
         return context.encryptAsync(bytes);
     }
 
-    public CompletableFuture<ChatMessage> sendMessage(String token, byte[] encrypted, UUID roomId) {
+    public CompletableFuture<ChatMessageDto> sendMessage(String token, byte[] encrypted, UUID roomId) {
         var createdAt = Instant.now().toEpochMilli();
 
         try {
-            return client
-                    .sendMessage(token, roomId, encrypted, createdAt)
-                    .thenComposeAsync(chatMessage -> saveMessageLocal(roomId, chatMessage));
+            return client.sendMessage(token, roomId, encrypted, createdAt);
         } catch (JsonProcessingException e) {
             log.error("Failed send message, error: {}", e.getMessage());
             throw new CompletionException(e);
         }
     }
 
-    public CompletableFuture<ChatMessage> saveMessageLocal(
-            UUID roomId, ChatMessageDto chatMessageDto
+    public void saveDecryptedMessageLocal(
+            UUID roomId, String decryptedMessage, String senderUsername, Long createdAt
     ) {
         var sql = """
                 INSERT INTO messages
@@ -189,20 +187,17 @@ public class ChatHandle {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        var message = new String(chatMessageDto.message(), StandardCharsets.UTF_8);
         try (var statement = connection.prepareStatement(sql)) {
             statement.setObject(1, roomId);
-            statement.setString(2, message);
-            statement.setString(3, chatMessageDto.senderUsername());
-            statement.setLong(4, chatMessageDto.createdAt());
+            statement.setString(2, decryptedMessage);
+            statement.setString(3, senderUsername);
+            statement.setLong(4, createdAt);
 
             statement.execute();
         } catch (SQLException e) {
             log.error("Failed to save message local, error: {}", e.getMessage());
-            throw new CompletionException(e);
+            throw new RuntimeException(e);
         }
-
-        return CompletableFuture.completedFuture(chatMessageDto.toChatMessage());
     }
 
     public void processPartnerAcceptRoom(
