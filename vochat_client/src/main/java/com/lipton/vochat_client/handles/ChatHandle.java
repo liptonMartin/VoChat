@@ -145,8 +145,6 @@ public class ChatHandle {
                 throw new OperationNotSupportedException("The room not in SQLite local base");
             }
 
-            var key = keyResult.getString("key");
-
             var messages = new ArrayList<ChatMessage>();
 
             while (messagesResult.next()) {
@@ -154,7 +152,6 @@ public class ChatHandle {
                 var senderUsername = messagesResult.getString("sender_username");
                 var createdAt = messagesResult.getLong("created_at");
 
-                // TODO: decrypt
                 var chatMessage = new ChatMessage(message, senderUsername, createdAt);
                 messages.add(chatMessage);
             }
@@ -164,7 +161,6 @@ public class ChatHandle {
             throw new CompletionException(e);
         }
     }
-
 
     public CompletableFuture<byte[]> encryptMessageAsync(CryptoContext context, String message) {
         var bytes = message.getBytes(StandardCharsets.UTF_8);
