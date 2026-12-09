@@ -139,10 +139,10 @@ public class ChatController {
                     Platform.runLater(() -> {
                         if (error != null) {
                             chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
+                            return;
                         }
 
-                        var chatMessageString = chatArea.getText().isEmpty() ? "" : "\n" + chatMessage.message();
-                        chatArea.appendText(chatMessageString);
+                        messageField.clear();
                     });
 
                 });
