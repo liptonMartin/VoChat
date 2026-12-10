@@ -159,7 +159,7 @@ public class ChatController {
                         Platform.runLater(() -> {
                             var messages = chatArea.getText();
                             var newMessage = convertToPrettyMessage(decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
-                            var newPrettyMessage = messages.isEmpty() ? "" : "\n" + newMessage;
+                            var newPrettyMessage = (messages.isEmpty() ? "" : "\n") + newMessage;
                             chatArea.appendText(newPrettyMessage);
                         });
                     });
