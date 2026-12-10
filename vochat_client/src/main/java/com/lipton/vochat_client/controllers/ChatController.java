@@ -4,9 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
-import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.crypto.configs.Rc6Config;
 import com.lipton.vochat_client.crypto.context.CryptoContext;
+import com.lipton.vochat_client.crypto.models.Algorithm;
 import com.lipton.vochat_client.crypto.models.EncryptMode;
 import com.lipton.vochat_client.crypto.models.PaddingMode;
 import com.lipton.vochat_client.database.Repository;
@@ -68,75 +68,9 @@ public class ChatController {
     private void initialize() {
         chatLabel.setText("Room " + roomId.toString());
 
-        var userId = application.getUserId();
-        var jwtToken = application.getToken();
-
-        client
-                .getRoomAsync(application.getToken(), roomId)
-                .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
-                .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
-                .whenComplete((chatMessages, error) -> {
-                    Platform.runLater(() -> {
-                        if (error != null) {
-                            chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
-                            return;
-                        }
-
-                        var messages = chatMessages.stream().map(ChatMessage::toString).toList();
-                        chatArea.setText(String.join("\n", messages));
-                    });
-                });
-
-        try {
-            var key = repository.getKey(roomId);
-            // TODO: нужно это сделать на уровне создания комнаты
-            this.config = new Rc6Config(key.getBytes(StandardCharsets.UTF_8));
-            this.cryptoContext = new CryptoContext(config, EncryptMode.ECB, PaddingMode.ANSI_X923, new byte[32]);
-        } catch (SQLException e) {
-            Platform.runLater(() -> {
-                chatInfoLabel.setText("Ключ еще не создан. Нужно обменятся ключами с другим пользователем");
-            });
-        }
-
-
-        application.subscribeToWs(roomId.toString(), message -> {
-                    try {
-                        var wsMessage = mapper.readValue(message, WsMessage.class);
-                        if (wsMessage.payload() instanceof MessagePayload payload) {
-                            var chatMessageDto = payload.toChatMessageDto(roomId); // FIXME: room_id должен передаваться, иначе непонятно в какой именно чат было отправлено сообщение
-
-                            var cipherText = chatMessageDto.message();
-                            cryptoContext.decryptAsync(cipherText).thenApply(decryptedBytes -> {
-                                var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
-                                chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
-                                return null;
-                            });
-                        }
-                        if (wsMessage.payload() instanceof AcceptRoomPayload(
-                                UUID id, String partnerNumber, String mod1
-                        )) {
-                            if (id != roomId) {
-                                log.info("ws[{}}]: skip accept room payload, because other room {}", roomId, id);
-                                return;
-                            }
-
-                            var powPartnerNumber = new BigInteger(partnerNumber);
-                            var mod = new BigInteger(mod1);
-                            try {
-                                chatHandle.processPartnerAcceptRoom(roomId, powPartnerNumber, mod);
-                            } catch (SQLException | OperationNotSupportedException e) {
-                                log.error("Failed to process partner accept room: {}", e.getMessage());
-                            }
-
-                        } else {
-                            log.info("ws[{}}]: skip handle {}", roomId, wsMessage.payload().getClass());
-                        }
-                    } catch (JsonProcessingException e) {
-                        chatInfoLabel.setText("Internal server error: " + e.getMessage());
-                        log.error("Failed to parse server ws response: {}", e.getMessage());
-                    }
-                }
-        );
+        processOpenChat();
+        loadLocalKey();
+        subscribeToWs();
 
         sendMessageButton.setOnAction(_ -> sendMessage());
     }
@@ -164,4 +98,104 @@ public class ChatController {
                 });
     }
 
+    private void processOpenChat() {
+        var userId = application.getUserId();
+        var jwtToken = application.getToken();
+
+        client
+                .getRoomAsync(application.getToken(), roomId)
+                .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
+                .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
+                .whenComplete((chatMessages, error) -> {
+                    Platform.runLater(() -> {
+                        if (error != null) {
+                            chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
+                            return;
+                        }
+
+                        var messages = chatMessages.stream().map(ChatMessage::toString).toList();
+                        chatArea.setText(String.join("\n", messages));
+                    });
+                });
+    }
+
+    private void loadLocalKey() {
+        try {
+            var key = repository.getKey(roomId);
+
+            if (key == null) {
+                chatInfoLabel.setText("Пользователи еще не обменялись ключами");
+            } else {
+                // TODO: нужно сделать выбор алгоритма на уровне создания комнаты
+                // TODO: использоваь значения из комнаты, а не хардкод
+                initializeConfig(Algorithm.RC6, key);
+                initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
+            }
+        } catch (SQLException e) {
+            Platform.runLater(() -> {
+                chatInfoLabel.setText("Ошибка в локальной базе данных");
+                throw new RuntimeException(e);
+            });
+        }
+    }
+
+    private void subscribeToWs() {
+        application.subscribeToWs(roomId.toString(), message -> {
+            try {
+                var wsMessage = mapper.readValue(message, WsMessage.class);
+                if (wsMessage.payload() instanceof MessagePayload payload) {
+                    var chatMessageDto = payload.toChatMessageDto(roomId); // FIXME: room_id должен передаваться, иначе непонятно в какой именно чат было отправлено сообщение
+
+                    var cipherText = chatMessageDto.message();
+                    cryptoContext.decryptAsync(cipherText).thenAccept(decryptedBytes -> {
+                        var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
+                        chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
+                    });
+                } else if (wsMessage.payload() instanceof AcceptRoomPayload(
+                        UUID id, String powPartnerNumber, String mod
+                )) {
+                    processAcceptRoomPayload(id, powPartnerNumber, mod);
+                } else {
+                    log.info("ws[{}]: skip handle {}", roomId, wsMessage.payload().getClass());
+                }
+            } catch (JsonProcessingException e) {
+                log.error("Failed to parse server ws response: {}", e.getMessage());
+                Platform.runLater(() -> chatInfoLabel.setText("Internal server error: " + e.getMessage()));
+            }
+        });
+    }
+
+    private void processAcceptRoomPayload(UUID id, String powPartnerNumberString, String modString) {
+        if (id != roomId) {
+            log.info("ws[{}}]: skip accept room payload, because other room {}", roomId, id);
+            return;
+        }
+
+        var powPartnerNumber = new BigInteger(powPartnerNumberString);
+        var mod = new BigInteger(modString);
+        try {
+            var key = chatHandle.processPartnerAcceptRoom(roomId, powPartnerNumber, mod);
+            // TODO: использоваь значения из комнаты, а не хардкод
+            initializeConfig(Algorithm.RC6, key);
+            initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
+        } catch (SQLException | OperationNotSupportedException e) {
+            log.error("Failed to process partner accept room: {}", e.getMessage());
+        }
+    }
+
+    private void initializeConfig(Algorithm algorithm, String keyString) {
+        var key = keyString.getBytes(StandardCharsets.UTF_8);
+        this.config = switch (algorithm) {
+            case Algorithm.RC6 -> new Rc6Config(key);
+        };
+    }
+
+    private void initializeCryptoContext(EncryptMode encryptMode, PaddingMode paddingMode) {
+        if (config == null) {
+            log.error("Failed to initialize crypto context, because config is null");
+            throw new RuntimeException();
+        }
+        // FIXME: создавать случайный IV
+        this.cryptoContext = new CryptoContext(this.config, encryptMode, paddingMode, new byte[16]);
+    }
 }

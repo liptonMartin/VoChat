@@ -213,7 +213,7 @@ public class ChatHandle {
         }
     }
 
-    public void processPartnerAcceptRoom(
+    public String processPartnerAcceptRoom(
             UUID roomId, BigInteger powPartnerPow, BigInteger mod
     ) throws SQLException, OperationNotSupportedException {
         var sql = "SELECT number FROM keys WHERE room_id = ?";
@@ -232,15 +232,17 @@ public class ChatHandle {
         }
 
         var number = new BigInteger(numberString);
-        var key = powPartnerPow.modPow(number, mod);
+        var key = powPartnerPow.modPow(number, mod).toString();
 
         sql = "UPDATE keys SET key = ? WHERE room_id = ?";
         try (var statement = connection.prepareStatement(sql)) {
-            statement.setString(1, key.toString());
+            statement.setString(1, key);
             statement.setObject(2, roomId);
 
             statement.execute();
         }
+
+        return key;
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {
