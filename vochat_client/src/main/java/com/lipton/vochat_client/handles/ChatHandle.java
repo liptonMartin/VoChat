@@ -76,7 +76,7 @@ public class ChatHandle {
         }
 
         var sql = "SELECT key, number FROM keys WHERE room_id = ?";
-        String number;
+        String numberString;
         try (var statement = connection.prepareStatement(sql)) {
             statement.setObject(1, roomDto.roomId());
 
@@ -90,13 +90,15 @@ public class ChatHandle {
             if (key != null)
                 return;
 
-            number = result.getString("number");
+            numberString = result.getString("number");
         } catch (OperationNotSupportedException e) {
             throw new CompletionException(e);
         }
 
-        var bigIntegerNumber = new BigInteger(number);
-        var keyData = bigIntegerNumber.modPow(roomDto.powPartnerNumber(), roomDto.mod()).toString();
+        var number = new BigInteger(numberString);
+        var powPartnerNumber = roomDto.powPartnerNumber();
+        var mod = roomDto.mod();
+        var keyData = powPartnerNumber.modPow(number, mod).toString();
         byte[] key;
         try {
             key = MessageDigest.getInstance("MD5").digest(keyData.getBytes(StandardCharsets.UTF_8));
@@ -208,7 +210,7 @@ public class ChatHandle {
 
             statement.execute();
         } catch (SQLException e) {
-            log.error("Failed to save message local, error: {}", e.getMessage());
+            log.error("Room {}: failed to save MESSAGE to SQLite, createdAt={}", roomId, createdAt, e);
             throw new RuntimeException(e);
         }
     }

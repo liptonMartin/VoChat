@@ -30,6 +30,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -152,7 +153,20 @@ public class ChatController {
                     var chatMessageDto = payload.toChatMessageDto(roomId); // FIXME: room_id должен передаваться, иначе непонятно в какой именно чат было отправлено сообщение
 
                     var cipherText = chatMessageDto.message();
-                    cryptoContext.decryptAsync(cipherText).thenAccept(decryptedBytes -> {
+                    var direction = Objects.equals(payload.senderId(), application.getUserId()) ? "outgoing" : "incoming";
+                    var context = cryptoContext;
+                    log.info("ws[{}]: received {} MESSAGE, createdAt={}, cryptoReady={}",
+                            roomId, direction, payload.createdAt(), context != null);
+
+                    context.decryptAsync(cipherText).whenComplete((decryptedBytes, error) -> {
+                        if (error != null) {
+                            log.error("ws[{}]: failed to decrypt {} MESSAGE, createdAt={}",
+                                    roomId, direction, payload.createdAt(), error);
+                        } else {
+                            log.info("ws[{}]: decrypted {} MESSAGE, createdAt={}",
+                                    roomId, direction, payload.createdAt());
+                        }
+                    }).thenAccept(decryptedBytes -> {
                         var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
                         chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
 
@@ -161,6 +175,8 @@ public class ChatController {
                             var newMessage = convertToPrettyMessage(decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
                             var newPrettyMessage = (messages.isEmpty() ? "" : "\n") + newMessage;
                             chatArea.appendText(newPrettyMessage);
+                            log.info("ws[{}]: displayed {} MESSAGE, createdAt={}",
+                                    roomId, direction, payload.createdAt());
                         });
                     });
                 } else if (wsMessage.payload() instanceof AcceptRoomPayload(
@@ -178,7 +194,7 @@ public class ChatController {
     }
 
     private void processAcceptRoomPayload(UUID id, String powPartnerNumberString, String modString) {
-        if (id != roomId) {
+        if (!roomId.equals(id)) {
             log.info("ws[{}}]: skip accept room payload, because other room {}", roomId, id);
             return;
         }
