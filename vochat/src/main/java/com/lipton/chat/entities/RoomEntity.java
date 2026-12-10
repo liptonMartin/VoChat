@@ -70,8 +70,8 @@ public class RoomEntity {
                 partnerPowNumber,
                 new BigInteger(root),
                 new BigInteger(mod),
-                false,
-                false
+                isOnlineCreator,
+                isOnlinePartner
         );
     }
 }
