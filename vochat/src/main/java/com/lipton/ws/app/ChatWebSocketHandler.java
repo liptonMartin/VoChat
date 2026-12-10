@@ -43,18 +43,20 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     public void sendMessage(@NonNull UUID userId, @NonNull WsMessage wsMessage) throws IOException {
         var session = registry.get(userId);
         if (session == null || !session.isOpen()) {
-            log.warn("Failed to send message to web socket, because user doesn't have active session");
+            log.warn("[user: {}] Failed to send message to web socket, because user doesn't have active session", userId);
             return;
         }
 
         var token = getToken(session.getPrincipal());
         if (isExpiredToken(token, session.getId())) {
             registry.removeAndCloseSession(userId, CloseStatus.POLICY_VIOLATION);
+            log.warn("[user: {}] Failed to send message to web socket, because user has expired token, the user will remove from registry", userId);
             return;
         }
 
         var message = mapper.writeValueAsString(wsMessage);
         session.sendMessage(new TextMessage(message));
+        log.info("[user: {}] Successfully sent message {} to user", userId, wsMessage);
     }
 
     @Override

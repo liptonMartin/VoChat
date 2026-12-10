@@ -8,6 +8,7 @@ import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.payloads.AcceptRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
+import com.lipton.chat.payloads.UserOfflinePayload;
 import com.lipton.chat.repository.RoomRepository;
 import com.lipton.rabbit.RabbitMqProducer;
 import com.lipton.rabbit.payloads.RabbitMessagePayload;
@@ -145,15 +146,24 @@ public class ChatHandle {
         var creatorId = roomEntity.getCreatorId();
         var partnerId = roomEntity.getPartnerId();
 
-        var payload = new MessagePayload(senderId, senderUsername, message, createdAt);
-        var wsMessage = new WsMessage(payload);
-
-        if (wsChatHandler.isAllOnline(new UUID[]{creatorId, partnerId})) {
+        var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
+        var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
+        log.info("Participants of chat status: is {} online: {}, is {} online: {}", creatorId, isOnlineCreator, partnerId, isOnlinePartner);
+        if (isOnlineCreator && isOnlinePartner) {
+            var payload = new MessagePayload(senderId, senderUsername, message, createdAt);
+            var wsMessage = new WsMessage(payload);
             wsChatHandler.sendMessage(creatorId, wsMessage);
             wsChatHandler.sendMessage(partnerId, wsMessage);
-            log.info("Successfully send both room participant");
+        } else if (isOnlineCreator) {
+            var payload = new UserOfflinePayload(partnerId);
+            var wsMessage = new WsMessage(payload);
+            wsChatHandler.sendMessage(creatorId, wsMessage);
+        } else if (isOnlinePartner) {
+            var payload = new UserOfflinePayload(creatorId);
+            var wsMessage = new WsMessage(payload);
+            wsChatHandler.sendMessage(partnerId, wsMessage);
         } else {
-            log.error("Failed to send messages to clients...");
+            log.info("Any one from chat {} leave from line", roomId);
         }
     }
 
