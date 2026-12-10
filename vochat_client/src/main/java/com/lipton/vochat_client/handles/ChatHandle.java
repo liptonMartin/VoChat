@@ -115,14 +115,16 @@ public class ChatHandle {
     ) throws JsonProcessingException {
         var roomId = roomDto.roomId();
 
+        if (safeIsExistRoom(roomId))
+            return CompletableFuture.completedFuture(null);
+
         var number = new BigInteger(numBits, random);
 
         var root = roomDto.root();
         var mod = roomDto.mod();
         var powNumberPartner = root.modPow(number, mod);
 
-        if (!safeIsExistRoom(roomId))
-            safeCreateRoomForPartnerLocal(roomId, number.toString());
+        safeCreateRoomForPartnerLocal(roomId, number.toString());
 
         return client
                 .acceptRoomAsync(jwtToken, roomId, roomDto.creatorId(), powNumberPartner, root, mod)
