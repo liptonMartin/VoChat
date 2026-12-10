@@ -33,6 +33,8 @@ public class RabbitMqConsumer {
             log.info("[{}] Handle roomID: {}, senderId: {}", queue, roomId, senderId);
 
             chatHandle.sendMessage(roomId, senderId, senderUsername, message, createdAt);
+
+            return;
         }
 
         log.error("Error consume message from rabbit. Invalid payload in queue {}!", queue);
