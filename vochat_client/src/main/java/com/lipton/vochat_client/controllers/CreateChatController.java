@@ -7,6 +7,7 @@ import com.lipton.vochat_client.dto.UserDto;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.handles.UserHandle;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -14,12 +15,16 @@ import javafx.scene.control.Label;
 import javafx.util.StringConverter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+
 @Slf4j
 public class CreateChatController {
     private final Application application;
     private final VoChatClient client;
     private final ChatHandle chatHandle;
     private final UserHandle userHandle;
+    private final SimpleBooleanProperty creating = new SimpleBooleanProperty();
 
     public CreateChatController(Application application) {
         this.application = application;
@@ -30,9 +35,6 @@ public class CreateChatController {
 
     @FXML
     private Button backButton;
-
-    @FXML
-    private Label createRoomLabel;
 
     @FXML
     private ComboBox<UserDto> usersComboBox;
@@ -46,13 +48,15 @@ public class CreateChatController {
     @FXML
     private void initialize() {
         createRoom.disableProperty().bind(
-                usersComboBox.valueProperty().isNull()
+                usersComboBox.valueProperty().isNull().or(creating)
         );
+        backButton.disableProperty().bind(creating);
+        usersComboBox.disableProperty().bind(creating);
 
         usersComboBox.setConverter(new StringConverter<UserDto>() {
             @Override
             public String toString(UserDto user) {
-                return user.username() + "(" + user.name() + " " + user.surname() + ")";
+                return user == null ? "" : "@" + user.username();
             }
 
             @Override
@@ -61,11 +65,15 @@ public class CreateChatController {
             }
         });
 
+        var userId = application.getUserId();
+        errorLabel.setText("Загрузка пользователей…");
         userHandle.getUsers(application.getToken())
                 .thenAccept(
-                        users -> Platform.runLater(() ->
-                                usersComboBox.getItems().setAll(users)
-                        ))
+                        users -> Platform.runLater(() -> {
+                            var contacts = users.stream().filter(user -> !userId.equals(user.userId())).toList();
+                            usersComboBox.getItems().setAll(contacts);
+                            errorLabel.setText(contacts.isEmpty() ? "Других пользователей пока нет" : "");
+                        }))
                 .exceptionally(error -> {
                     Platform.runLater(() -> {
                         log.error("Failed to fetch users: {}", error.getMessage());
@@ -83,11 +91,24 @@ public class CreateChatController {
         var partner = usersComboBox.getValue();
         var partnerId = partner.userId();
 
-        try {
-            chatHandle.createRoom(application.getToken(), partnerId);
-        } catch (JsonProcessingException e) {
-            errorLabel.setText(String.format("Error while creating room: %s", e.getMessage()));
-        }
+        creating.set(true);
+        errorLabel.setText("Отправка приглашения…");
+        var token = application.getToken();
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return chatHandle.createRoom(token, partnerId);
+            } catch (JsonProcessingException e) {
+                throw new CompletionException(e);
+            }
+        }).thenCompose(request -> request).whenComplete((_, error) -> Platform.runLater(() -> {
+            if (error == null) {
+                back();
+            } else {
+                creating.set(false);
+                log.warn("Failed to create chat", error);
+                errorLabel.setText("Не удалось создать чат. Попробуйте ещё раз.");
+            }
+        }));
     }
 
     @FXML

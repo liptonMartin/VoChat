@@ -1,39 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 
-<VBox xmlns:fx="http://javafx.com/fxml"
-      alignment="CENTER"
-      spacing="12"
-      prefWidth="350"
-      prefHeight="350">
-
-    <padding>
-        <Insets top="20" right="25"
-                bottom="20" left="25"/>
-    </padding>
-
-    <Label fx:id="chatLabel"/>
-
-    <Label fx:id="chatInfoLabel"/>
-
-    <TextArea fx:id="chatArea"
-              editable="false"
-              wrapText="true"
-              VBox.vgrow="ALWAYS"/>
-
-    <HBox spacing="10">
-
-        <TextField fx:id="messageField"
-                   promptText="Введите сообщение..."
-                   HBox.hgrow="ALWAYS"/>
-
-        <Button fx:id="sendMessageButton"
-                text="Отправить"/>
-
+<VBox xmlns:fx="http://javafx.com/fxml" spacing="10" prefWidth="540" prefHeight="500">
+    <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <Button text="К списку чатов" onAction="#back" cancelButton="true"/>
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label fx:id="chatLabel" style="-fx-font-size: 20px;" maxWidth="Infinity"/>
+            <Label fx:id="accountLabel" maxWidth="Infinity"/>
+        </VBox>
     </HBox>
-
+    <Label fx:id="chatInfoLabel" wrapText="true"/>
+    <TextArea fx:id="chatArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS"
+              accessibleText="Переписка" promptText="Сообщений пока нет"/>
+    <HBox spacing="10">
+        <TextField fx:id="messageField" promptText="Напишите сообщение" onAction="#sendMessage" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="sendMessageButton" text="Отправить"/>
+    </HBox>
 </VBox>

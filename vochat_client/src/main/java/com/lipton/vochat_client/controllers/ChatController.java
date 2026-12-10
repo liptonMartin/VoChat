@@ -10,6 +10,7 @@ import com.lipton.vochat_client.crypto.models.Algorithm;
 import com.lipton.vochat_client.crypto.models.EncryptMode;
 import com.lipton.vochat_client.crypto.models.PaddingMode;
 import com.lipton.vochat_client.database.Repository;
+import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
 import com.lipton.vochat_client.payloads.AcceptRoomPayload;
@@ -33,6 +34,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @Slf4j
 public class ChatController {
@@ -45,17 +47,23 @@ public class ChatController {
     private final ChatHandle chatHandle;
     private final Repository repository;
     private final UUID roomId;
+    private final String peerUsername;
+    private volatile boolean active = true;
 
-    public ChatController(Application application, ChatHandle chatHandle, UUID roomId) {
+    public ChatController(Application application, ChatHandle chatHandle, UUID roomId, String peerUsername) {
         this.application = application;
         this.client = application.getVoChatClient();
         this.chatHandle = chatHandle;
         this.repository = new Repository(this.application.getConnection());
         this.roomId = roomId;
+        this.peerUsername = peerUsername;
     }
 
     @FXML
     private Label chatLabel;
+
+    @FXML
+    private Label accountLabel;
 
     @FXML
     private Label chatInfoLabel;
@@ -71,15 +79,34 @@ public class ChatController {
 
     @FXML
     private void initialize() {
-        chatLabel.setText("Room " + roomId.toString());
+        chatLabel.setText(peerUsername == null ? "Чат " + roomId.toString().substring(0, 8)
+                : "Чат с @" + peerUsername);
+        accountLabel.setText("Вы вошли как @" + application.getUsername());
+        chatInfoLabel.setText("Загрузка переписки…");
+        sendMessageButton.setDisable(true);
+        messageField.setDisable(true);
 
         processOpenChat()
                 .thenRunAsync(this::loadLocalKey)
-                .thenRunAsync(this::subscribeToWs)
+                .thenRun(() -> Platform.runLater(() -> {
+                    if (active) {
+                        subscribeToWs();
+                        updateComposer();
+                    }
+                }))
                 .exceptionally((error) -> {
-                    Platform.runLater(() ->
-                            chatInfoLabel.setText("Internal error from server: " + error.getMessage())
-                    );
+                    Platform.runLater(() -> {
+                        if (!active) {
+                            return;
+                        }
+                        if (error.getCause() instanceof PartnerNotAcceptRoom) {
+                            subscribeToWs();
+                            chatInfoLabel.setText("Собеседник ещё не принял приглашение");
+                        } else {
+                            log.warn("Failed to open room {}", roomId, error);
+                            chatInfoLabel.setText("Не удалось открыть чат. Вернитесь к списку и попробуйте ещё раз.");
+                        }
+                    });
                     return null;
                 });
 
@@ -87,9 +114,23 @@ public class ChatController {
     }
 
     @FXML
+    private void back() {
+        active = false;
+        application.unsubscribeToWs(roomId.toString());
+        application.refreshPage(application.loadHomeView());
+    }
+
+    private void updateComposer() {
+        boolean ready = cryptoContext != null;
+        sendMessageButton.setDisable(!ready);
+        messageField.setDisable(!ready);
+        chatInfoLabel.setText(ready ? "" : "Ожидаем обмен ключами");
+    }
+
+    @FXML
     private void sendMessage() {
         var message = messageField.getText();
-        if (message.isEmpty())
+        if (message.isBlank() || sendMessageButton.isDisabled())
             return;
 
         var token = application.getToken();
@@ -115,7 +156,13 @@ public class ChatController {
 
         return client
                 .getRoomAsync(application.getToken(), roomId)
-                .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
+                .thenComposeAsync(roomDto -> {
+                    if (peerUsername == null) {
+                        var peerId = userId.equals(roomDto.creatorId()) ? roomDto.partnerId() : roomDto.creatorId();
+                        loadPeerUsername(jwtToken, peerId);
+                    }
+                    return chatHandle.processOpenChat(userId, roomDto, jwtToken);
+                })
                 .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
                 .thenAcceptAsync((chatMessages) -> {
                     Platform.runLater(() -> {
@@ -125,28 +172,37 @@ public class ChatController {
                 });
     }
 
+    private void loadPeerUsername(String token, UUID peerId) {
+        client.getUsersAsync(token).whenComplete((users, error) -> {
+            if (error != null) {
+                log.warn("Failed to load username for room {}", roomId, error);
+                return;
+            }
+            users.stream().filter(user -> peerId.equals(user.userId())).findFirst().ifPresent(user ->
+                    Platform.runLater(() -> chatLabel.setText("Чат с @" + user.username())));
+        });
+    }
+
     private void loadLocalKey() {
         try {
             var key = repository.getKey(roomId);
 
-            if (key == null) {
-                chatInfoLabel.setText("Пользователи еще не обменялись ключами");
-            } else {
+            if (key != null) {
                 // TODO: нужно сделать выбор алгоритма на уровне создания комнаты
                 // TODO: использоваь значения из комнаты, а не хардкод
                 initializeConfig(Algorithm.RC6, key);
                 initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
             }
         } catch (SQLException e) {
-            Platform.runLater(() -> {
-                chatInfoLabel.setText("Ошибка в локальной базе данных");
-                throw new RuntimeException(e);
-            });
+            throw new CompletionException(e);
         }
     }
 
     private void subscribeToWs() {
         application.subscribeToWs(roomId.toString(), message -> {
+            if (!active) {
+                return;
+            }
             try {
                 var wsMessage = mapper.readValue(message, WsMessage.class);
                 if (wsMessage.payload() instanceof MessagePayload payload) {
@@ -157,6 +213,10 @@ public class ChatController {
                     var context = cryptoContext;
                     log.info("ws[{}]: received {} MESSAGE, createdAt={}, cryptoReady={}",
                             roomId, direction, payload.createdAt(), context != null);
+                    if (context == null) {
+                        log.warn("ws[{}]: cannot decrypt MESSAGE before key exchange", roomId);
+                        return;
+                    }
 
                     context.decryptAsync(cipherText).whenComplete((decryptedBytes, error) -> {
                         if (error != null) {
@@ -195,7 +255,7 @@ public class ChatController {
 
     private void processAcceptRoomPayload(UUID id, String powPartnerNumberString, String modString) {
         if (!roomId.equals(id)) {
-            log.info("ws[{}}]: skip accept room payload, because other room {}", roomId, id);
+            log.info("ws[{}]: skip accept room payload, because other room {}", roomId, id);
             return;
         }
 
@@ -206,6 +266,7 @@ public class ChatController {
             // TODO: использоваь значения из комнаты, а не хардкод
             initializeConfig(Algorithm.RC6, key);
             initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
+            Platform.runLater(this::updateComposer);
         } catch (SQLException | OperationNotSupportedException e) {
             log.error("Failed to process partner accept room: {}", e.getMessage());
         }

@@ -5,6 +5,7 @@ import java.util.UUID;
 public class ApplicationState {
     private String jwtToken;
     private UUID userId;
+    private String username;
 
     public ApplicationState() {
     }
@@ -27,5 +28,19 @@ public class ApplicationState {
 
     public void setUserId(UUID userId) {
         this.userId = userId;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public void clear() {
+        jwtToken = null;
+        userId = null;
+        username = null;
     }
 }

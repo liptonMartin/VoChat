@@ -1,34 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 
-<VBox xmlns:fx="http://javafx.com/fxml"
-      alignment="CENTER"
-      spacing="12"
-      prefWidth="350"
-      prefHeight="350">
-
-    <padding>
-        <Insets top="20" right="25"
-                bottom="20" left="25"/>
-    </padding>
-
-    <Button fx:id="backButton"
-            text="Вернутся к списку чатов"/>
-
-    <Label fx:id="createRoomLabel"
-           text="Создать комнату"
-           style="-fx-font-size: 22px;"/>
-
-    <ComboBox fx:id="usersComboBox"
-              promptText="Выберите с кем создать чат"
-              prefWidth="200"/>
-
-    <Button fx:id="createRoom"
-            text="Создать чат"/>
-
-    <Label fx:id="errorLabel"/>
-
+<VBox xmlns:fx="http://javafx.com/fxml" spacing="12" prefWidth="540" prefHeight="500">
+    <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+    <Label text="Новый чат" style="-fx-font-size: 22px;"/>
+    <Label text="Собеседник"/>
+    <ComboBox fx:id="usersComboBox" promptText="Выберите пользователя" maxWidth="Infinity"/>
+    <Label fx:id="errorLabel" wrapText="true"/>
+    <HBox spacing="10">
+        <Button fx:id="backButton" text="К списку чатов" cancelButton="true"/>
+        <Button fx:id="createRoom" text="Отправить приглашение" defaultButton="true"/>
+    </HBox>
 </VBox>

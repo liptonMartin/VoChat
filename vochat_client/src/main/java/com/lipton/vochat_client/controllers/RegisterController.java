@@ -42,8 +42,12 @@ public class RegisterController {
     private Button registerButton;
 
     @FXML
+    private Button backButton;
+
+    @FXML
     private void initialize() {
         registerButton.setOnAction(_ -> register());
+        backButton.setOnAction(_ -> application.refreshPage(application.loadLoginView()));
     }
 
     @FXML
@@ -62,19 +66,25 @@ public class RegisterController {
         messageLabel.setText("Отправлено на сервер");
 
         try {
+            registerButton.setDisable(true);
+            backButton.setDisable(true);
             client
                     .registerAsync(username, name, surname, password, confirmPassword)
                     .whenComplete((response, error) -> {
                         Platform.runLater(() -> {
                             if (error != null) {
+                                registerButton.setDisable(false);
+                                backButton.setDisable(false);
                                 messageLabel.setText("Пришел ответ от сервера: " + error.getMessage());
                                 return;
                             }
-                            var view = application.loadLoginView();
+                            var view = application.loadLoginView(response.username());
                             application.refreshPage(view);
                         });
                     });
         } catch (JsonProcessingException e) {
+            registerButton.setDisable(false);
+            backButton.setDisable(false);
             messageLabel.setText("Не получилось отправить запрос на сервер (внутренняя ошибка): " + e.getMessage());
         }
     }

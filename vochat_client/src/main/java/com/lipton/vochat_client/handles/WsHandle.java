@@ -3,13 +3,13 @@ package com.lipton.vochat_client.handles;
 import com.lipton.vochat_client.clients.WsVoChatClient;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 @Slf4j
 public class WsHandle {
     private final WsVoChatClient client;
-    private final HashMap<String, Consumer<String>> subscribers = new HashMap<>();
+    private final ConcurrentHashMap<String, Consumer<String>> subscribers = new ConcurrentHashMap<>();
 
     public WsHandle(WsVoChatClient client) {
         this.client = client;
@@ -32,5 +32,10 @@ public class WsHandle {
                 onMessage.accept(message);
             });
         });
+    }
+
+    public void stop() {
+        subscribers.clear();
+        client.disconnect();
     }
 }

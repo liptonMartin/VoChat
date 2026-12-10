@@ -35,21 +35,21 @@ public class ChatHandle {
         this.connection = connection;
     }
 
-    public void createRoom(String jwtToken, UUID partnerId) throws JsonProcessingException {
+    public CompletableFuture<Void> createRoom(String jwtToken, UUID partnerId) throws JsonProcessingException {
         var mod = BigInteger.probablePrime(numBits, random);
         var number = new BigInteger(numBits, random);
         var root = PrimitiveRootOfUnityGenerator.generateFirst(mod, true);
 
         var powNumber = root.modPow(number, mod);
 
-        client
+        return client
                 .createRoomAsync(jwtToken, partnerId, powNumber, root, mod)
-                .whenComplete((response, error) -> {
+                .thenAccept(response -> {
                     try {
                         saveRoomLocal(response.roomId(), number.toString());
                     } catch (SQLException e) {
                         // TODO: remove room from server
-                        log.error("Failed to save created room to local database");
+                        throw new CompletionException("Failed to save created room to local database", e);
                     }
                 });
     }

@@ -12,7 +12,6 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -28,15 +27,11 @@ public class Application extends javafx.application.Application {
     private Scene scene;
     private Stage stage;
 
-    private VoChatClient client = new VoChatClient();
-    private WsVoChatClient wsClient = new WsVoChatClient();
+    private final VoChatClient client = new VoChatClient();
+    private final WsVoChatClient wsClient = new WsVoChatClient();
 
     private DbEngine engine;
     private final WsHandle wsHandle = new WsHandle(this.wsClient);
-
-    private RegisterController registerController = new RegisterController(this);
-    private LoginController loginController = new LoginController(this);
-    private HomeController homeContoller = new HomeController(this);
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -46,17 +41,34 @@ public class Application extends javafx.application.Application {
 
         stage.setTitle(view.title());
         stage.setScene(scene);
+        stage.setMinWidth(460);
+        stage.setMinHeight(460);
         stage.show();
     }
 
     @Override
     public void stop() throws SQLException {
-        if (engine != null) {
-            engine.close();
-            engine = null;
+        wsHandle.stop();
+        closeEngine();
+    }
+
+    public void logout() {
+        wsHandle.stop();
+        try {
+            closeEngine();
+        } catch (SQLException e) {
+            log.error("Failed to close the local database on logout", e);
+        } finally {
+            state.clear();
+            refreshPage();
         }
-        if (wsClient != null) {
-            wsClient.disconnect();
+    }
+
+    private void closeEngine() throws SQLException {
+        if (engine != null) {
+            var openEngine = engine;
+            engine = null;
+            openEngine.close();
         }
     }
 
@@ -117,6 +129,14 @@ public class Application extends javafx.application.Application {
         this.state.setUserId(userId);
     }
 
+    public String getUsername() {
+        return state.getUsername();
+    }
+
+    public void setUsername(String username) {
+        state.setUsername(username);
+    }
+
     public void refreshPage() {
         var view = loadCurrentView();
         refreshPage(view);
@@ -133,36 +153,40 @@ public class Application extends javafx.application.Application {
 
     public FxmlView loadRegisterView() {
         var loader = new FXMLLoader(Application.class.getResource("register-view.fxml"));
-        loader.setController(registerController);
-        return new FxmlView(loader, "register");
+        loader.setController(new RegisterController(this));
+        return new FxmlView(loader, "VoChat — Регистрация");
     }
 
     public FxmlView loadLoginView() {
+        return loadLoginView(null);
+    }
+
+    public FxmlView loadLoginView(String registeredUsername) {
         var loader = new FXMLLoader(Application.class.getResource("login-view.fxml"));
-        loader.setController(loginController);
-        return new FxmlView(loader, "login");
+        loader.setController(new LoginController(this, registeredUsername));
+        return new FxmlView(loader, "VoChat — Вход");
     }
 
     public FxmlView loadHomeView() {
         var loader = new FXMLLoader(Application.class.getResource("home-view.fxml"));
-        loader.setController(homeContoller);
-        return new FxmlView(loader, "home");
+        loader.setController(new HomeController(this));
+        return new FxmlView(loader, "VoChat — Чаты");
     }
 
     public FxmlView loadCreateRoomView() {
         var loader = new FXMLLoader(Application.class.getResource("create-room-view.fxml"));
         var createChatController = new CreateChatController(this);
         loader.setController(createChatController);
-        return new FxmlView(loader, "create room");
+        return new FxmlView(loader, "VoChat — Новый чат");
     }
 
-    public FxmlView loadChatView(UUID roomId) {
+    public FxmlView loadChatView(UUID roomId, String peerUsername) {
         var loader = new FXMLLoader(Application.class.getResource("chat.fxml"));
 
         var chatHandle = new ChatHandle(getVoChatClient(), getConnection());
-        var controller = new ChatController(this, chatHandle, roomId);
+        var controller = new ChatController(this, chatHandle, roomId, peerUsername);
         loader.setController(controller);
-        return new FxmlView(loader, "Chat " + roomId);
+        return new FxmlView(loader, "VoChat — Переписка");
     }
 
     private FxmlView loadCurrentView() {

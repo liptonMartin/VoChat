@@ -1,38 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 
-<VBox xmlns:fx="http://javafx.com/fxml"
-      alignment="CENTER"
-      spacing="12"
-      prefWidth="350"
-      prefHeight="350">
-
-    <padding>
-        <Insets top="20" right="25"
-                bottom="20" left="25"/>
-    </padding>
-
-    <Label text="Вход"
-           style="-fx-font-size: 22px;"/>
-
-    <TextField fx:id="usernameField"
-               promptText="Введите логин"/>
-
-    <PasswordField fx:id="passwordField"
-                   promptText="Введите пароль"/>
-
-    <Button fx:id="loginButton"
-            text="Войти"/>
-
-    <Label fx:id="messageLabel"/>
-
-    <Label text="Нет аккаунта?"
-           style="-fx-font-size: 22px;"/>
-
-    <Button fx:id="registerButton"
-            text="Зарегистрироваться"/>
-
+<VBox xmlns:fx="http://javafx.com/fxml" alignment="CENTER" spacing="12" prefWidth="540" prefHeight="500">
+    <padding><Insets top="24" right="32" bottom="24" left="32"/></padding>
+    <Label text="Вход в VoChat" style="-fx-font-size: 22px;"/>
+    <VBox spacing="6" maxWidth="320">
+        <Label text="Имя пользователя"/>
+        <TextField fx:id="usernameField" promptText="username"/>
+        <Label text="Пароль"/>
+        <PasswordField fx:id="passwordField"/>
+    </VBox>
+    <Label fx:id="messageLabel" wrapText="true" maxWidth="320"/>
+    <HBox alignment="CENTER" spacing="10">
+        <Button fx:id="loginButton" text="Войти" defaultButton="true"/>
+        <Button fx:id="registerButton" text="Создать аккаунт"/>
+    </HBox>
 </VBox>

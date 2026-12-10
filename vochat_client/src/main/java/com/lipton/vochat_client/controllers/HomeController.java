@@ -4,28 +4,34 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
-import com.lipton.vochat_client.clients.WsVoChatClient;
 import com.lipton.vochat_client.dto.RoomDto;
-import com.lipton.vochat_client.handles.WsHandle;
 import com.lipton.vochat_client.payloads.NewRoomPayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
-import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.input.KeyCode;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 public class HomeController {
+    private static final String WS_KEY = "home_controller_key";
+
     private final ObjectMapper mapper = new ObjectMapper();
     private final Application application;
     private final VoChatClient client;
-
-    private final String WS_KEY = "home_controller_key";
+    private final Map<UUID, String> usernames = new HashMap<>();
+    private final Map<UUID, RoomEntry> incomingInvitations = new HashMap<>();
+    private boolean active = true;
 
     public HomeController(Application application) {
         this.application = application;
@@ -33,106 +39,165 @@ public class HomeController {
     }
 
     @FXML
-    private Label chatLabel;
+    private Label accountLabel;
 
     @FXML
     private Label errorLabel;
 
     @FXML
-    private ListView<UUID> chatList;
+    private ListView<RoomEntry> chatList;
 
     @FXML
-    private ListView<UUID> newChatList;
+    private ListView<RoomEntry> newChatList;
 
     @FXML
-    private Button createRoom;
+    private Button openChatButton;
+
+    @FXML
+    private Button openInvitationButton;
+
+    @FXML
+    private Button refreshButton;
 
     @FXML
     private void initialize() {
-        chatList.setOnMouseClicked(_ -> {
-            UUID roomId = chatList.getSelectionModel().getSelectedItem();
-            openChat(roomId);
-        });
-
-        newChatList.setOnMouseClicked(_ -> {
-            UUID roomId = newChatList.getSelectionModel().getSelectedItem();
-            openChat(roomId);
-        });
-
-
+        accountLabel.setText("Вы вошли как @" + application.getUsername());
+        configureRoomList(chatList, openChatButton);
+        configureRoomList(newChatList, openInvitationButton);
+        chatList.setPlaceholder(new Label("Активных чатов пока нет"));
+        newChatList.setPlaceholder(new Label("Приглашений пока нет"));
+        application.subscribeToWs(WS_KEY, this::onWsMessage);
         fetchRooms();
-
-        createRoom.setOnAction(_ -> createRoom());
-
-        connect();
     }
 
-    private void openChat(UUID roomId) {
-        if (roomId != null) {
-            var view = application.loadChatView(roomId);
-            application.unsubscribeToWs(WS_KEY);
-            application.refreshPage(view);
+    private void configureRoomList(ListView<RoomEntry> list, Button openButton) {
+        list.setCellFactory(_ -> new ListCell<>() {
+            @Override
+            protected void updateItem(RoomEntry room, boolean empty) {
+                super.updateItem(room, empty);
+                setText(empty || room == null ? null : roomLabel(room));
+            }
+        });
+        openButton.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
+        openButton.setOnAction(_ -> openChat(list.getSelectionModel().getSelectedItem()));
+        list.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                openChat(list.getSelectionModel().getSelectedItem());
+            }
+        });
+        list.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                openChat(list.getSelectionModel().getSelectedItem());
+                event.consume();
+            }
+        });
+    }
+
+    private String roomLabel(RoomEntry room) {
+        var username = usernames.get(room.peerId());
+        var label = username == null ? "Чат " + room.roomId().toString().substring(0, 8) : "@" + username;
+        return room.outgoingInvitation() ? label + " · ожидает ответа" : label;
+    }
+
+    private void openChat(RoomEntry room) {
+        if (room != null) {
+            leaveHome();
+            application.refreshPage(application.loadChatView(room.roomId(), usernames.get(room.peerId())));
         }
     }
 
     @FXML
     private void fetchRooms() {
+        refreshButton.setDisable(true);
+        errorLabel.setText("Загрузка чатов…");
         var token = application.getToken();
-
-        client
-                .fetchNewRooms(token)
-                .whenComplete((response, error) -> {
-                    Platform.runLater(() -> {
-                        if (error != null) {
-                            errorLabel.setText("Пришел ответ от сервера: ошибка: " + error.getMessage());
-                            return;
-                        }
-
-                        var list = FXCollections.observableArrayList(response.stream().map(RoomDto::roomId).toList());
-                        newChatList.setItems(list);
-                    });
-                });
-
-        client
-                .fetchAcceptedRooms(token)
-                .whenComplete((response, error) -> {
-                    Platform.runLater(() -> {
-                        if (error != null) {
-                            errorLabel.setText("Пришел ответ от сервера: ошибка: " + error.getMessage());
-                            return;
-                        }
-
-                        var list = FXCollections.observableArrayList(response.stream().map(RoomDto::roomId).toList());
-                        chatList.setItems(list);
-                    });
-                });
-
+        var contacts = client.getUsersAsync(token).whenComplete((users, error) -> Platform.runLater(() -> {
+            if (!active || error != null) {
+                if (error != null) {
+                    log.warn("Failed to load usernames", error);
+                }
+                return;
+            }
+            users.forEach(user -> usernames.put(user.userId(), user.username()));
+            chatList.refresh();
+            newChatList.refresh();
+        }));
+        var invitations = loadRooms(newChatList, client.fetchNewRooms(token), true);
+        var chats = loadRooms(chatList, client.fetchAcceptedRooms(token), false);
+        CompletableFuture.allOf(chats, invitations, contacts).whenComplete((_, error) -> Platform.runLater(() -> {
+            if (active) {
+                refreshButton.setDisable(false);
+                errorLabel.setText(error == null ? "" : "Не удалось обновить все данные. Попробуйте ещё раз.");
+            }
+        }));
     }
 
-    @FXML
-    private void connect() {
-        application.subscribeToWs(WS_KEY, message ->
-                Platform.runLater(() -> {
-                            try {
-                                var wsMessage = mapper.readValue(message, WsMessage.class);
-                                if (wsMessage.payload() instanceof NewRoomPayload payload) {
-                                    log.info("ws[{}]: starting handle NewRoomPayload", WS_KEY);
-                                    newChatList.getItems().add(payload.roomId());
-                                } else {
-                                    log.info("ws[{}}]: skip handle {}", WS_KEY, wsMessage.payload().getClass());
-                                }
-                            } catch (JsonProcessingException e) {
-                                chatLabel.setText("Internal server error: " + e.getMessage());
-                            }
-                        }
-                )
-        );
+    private CompletableFuture<List<RoomDto>> loadRooms(
+            ListView<RoomEntry> target, CompletableFuture<List<RoomDto>> request, boolean pending
+    ) {
+        return request.whenComplete((rooms, error) -> Platform.runLater(() -> {
+            if (!active || error != null) {
+                return;
+            }
+            var userId = application.getUserId();
+            var entries = rooms.stream().map(room -> {
+                boolean creator = userId.equals(room.creatorId());
+                UUID peerId = creator ? room.partnerId() : room.creatorId();
+                return new RoomEntry(room.roomId(), peerId, pending && creator);
+            }).toList();
+            target.getItems().setAll(entries);
+            if (pending) {
+                incomingInvitations.values().forEach(this::addInvitation);
+            } else {
+                entries.forEach(room -> incomingInvitations.remove(room.roomId()));
+                newChatList.getItems().removeIf(room -> entries.stream()
+                        .anyMatch(chat -> chat.roomId().equals(room.roomId())));
+            }
+        }));
+    }
+
+    private void onWsMessage(String message) {
+        Platform.runLater(() -> {
+            if (!active) {
+                return;
+            }
+            try {
+                var wsMessage = mapper.readValue(message, WsMessage.class);
+                if (wsMessage.payload() instanceof NewRoomPayload payload
+                        && !application.getUserId().equals(payload.creatorId())) {
+                    var invitation = new RoomEntry(payload.roomId(), payload.creatorId(), false);
+                    incomingInvitations.put(invitation.roomId(), invitation);
+                    addInvitation(invitation);
+                }
+            } catch (JsonProcessingException e) {
+                log.warn("Failed to read WebSocket event on home screen", e);
+            }
+        });
+    }
+
+    private void addInvitation(RoomEntry invitation) {
+        if (chatList.getItems().stream().noneMatch(room -> room.roomId().equals(invitation.roomId()))
+                && newChatList.getItems().stream().noneMatch(room -> room.roomId().equals(invitation.roomId()))) {
+            newChatList.getItems().add(invitation);
+        }
     }
 
     @FXML
     private void createRoom() {
-        var view = this.application.loadCreateRoomView();
-        application.unsubscribeToWs(WS_KEY);
-        this.application.refreshPage(view);
+        leaveHome();
+        application.refreshPage(application.loadCreateRoomView());
     }
+
+    @FXML
+    private void logout() {
+        leaveHome();
+        application.logout();
+    }
+
+    private void leaveHome() {
+        active = false;
+        application.unsubscribeToWs(WS_KEY);
+    }
+
+    private record RoomEntry(UUID roomId, UUID peerId, boolean outgoingInvitation) {}
 }
