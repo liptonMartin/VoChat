@@ -27,6 +27,9 @@ import javax.naming.OperationNotSupportedException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -154,6 +157,13 @@ public class ChatController {
                     cryptoContext.decryptAsync(cipherText).thenAccept(decryptedBytes -> {
                         var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
                         chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
+
+                        Platform.runLater(() -> {
+                            var messages = chatArea.getText();
+                            var newMessage = convertToPrettyMessage(decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
+                            var newPrettyMessage = messages.isEmpty() ? "" : "\n" + newMessage;
+                            chatArea.appendText(newPrettyMessage);
+                        });
                     });
                 } else if (wsMessage.payload() instanceof AcceptRoomPayload(
                         UUID id, String powPartnerNumber, String mod
@@ -200,5 +210,13 @@ public class ChatController {
         }
         // FIXME: создавать случайный IV
         this.cryptoContext = new CryptoContext(this.config, encryptMode, paddingMode, new byte[16]);
+    }
+
+    private String convertToPrettyMessage(String message, String username, Long createdAt) {
+        String date = Instant.ofEpochMilli(createdAt)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss"));
+
+        return String.format("[%s] %s: %s", date, username, message);
     }
 }
