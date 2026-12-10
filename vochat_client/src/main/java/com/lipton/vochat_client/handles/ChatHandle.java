@@ -232,17 +232,26 @@ public class ChatHandle {
         }
 
         var number = new BigInteger(numberString);
-        var key = powPartnerPow.modPow(number, mod).toString();
+        var keyData = powPartnerPow.modPow(number, mod).toString();
+
+        byte[] key;
+        String keyString;
 
         sql = "UPDATE keys SET key = ? WHERE room_id = ?";
         try (var statement = connection.prepareStatement(sql)) {
-            statement.setString(1, key);
+            key = MessageDigest.getInstance("MD5").digest(keyData.getBytes(StandardCharsets.UTF_8));
+            keyString = new String(key, StandardCharsets.UTF_8);
+
+            statement.setString(1, keyString);
             statement.setObject(2, roomId);
 
             statement.execute();
+        } catch (NoSuchAlgorithmException e) {
+            log.error("Failed to create key in creator, after partner accept room");
+            throw new RuntimeException(e);
         }
 
-        return key;
+        return keyString;
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {
