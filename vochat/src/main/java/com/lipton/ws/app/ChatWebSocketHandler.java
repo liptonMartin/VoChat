@@ -74,6 +74,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        // TODO: дернуть ContactHandler , чтобы он отправим всем контактам оповещение, что пользователь онлайн
         registry.add(userId, session);
 
         log.info("[{}] Connected user {}", session.getId(), principal.getName());
@@ -89,6 +90,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, @NonNull CloseStatus status) {
         var principal = session.getPrincipal();
         var userId = getUserId(principal, session.getId());
+        // TODO: дернуть ContactHandler , чтобы он отправим всем контактам оповещение, что пользователь оффлайн
         registry.removeAndCloseSession(userId, status);
         log.info("[{}] Closed session, status: {}", session.getId(), status);
     }
@@ -98,6 +100,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         log.error("[{}] Websocket transport error: {}", session.getId(), exception.getMessage());
         var principal = session.getPrincipal();
         var userId = getUserId(principal, session.getId());
+        // TODO: дернуть ContactHandler , чтобы он отправим всем контактам оповещение, что пользователь оффлайн
         registry.removeAndCloseSession(userId, CloseStatus.NO_CLOSE_FRAME);
         log.info("[{}] The session was closed by handle transport error", session.getId());
 

@@ -2,10 +2,7 @@ package com.lipton.ws.models;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.lipton.chat.payloads.AcceptRoomPayload;
-import com.lipton.chat.payloads.MessagePayload;
-import com.lipton.chat.payloads.NewRoomPayload;
-import com.lipton.chat.payloads.UserOfflinePayload;
+import com.lipton.chat.payloads.*;
 
 public record WsMessage(
         @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXTERNAL_PROPERTY, property = "type")
@@ -14,6 +11,7 @@ public record WsMessage(
                 @JsonSubTypes.Type(value = MessagePayload.class, name = "MESSAGE"),
                 @JsonSubTypes.Type(value = AcceptRoomPayload.class, name = "ACCEPT_ROOM"),
                 @JsonSubTypes.Type(value = UserOfflinePayload.class, name = "USER_OFFLINE"),
+                @JsonSubTypes.Type(value = UserOnlinePayload.class, name = "USER_ONLINE"),
         }) WsPayload payload
 ) {
 }
