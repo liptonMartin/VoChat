@@ -118,10 +118,8 @@ public class ChatController {
                 .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
                 .thenAcceptAsync((chatMessages) -> {
                     Platform.runLater(() -> {
-                        Platform.runLater(() -> {
-                            var messages = chatMessages.stream().map(ChatMessage::toString).toList();
-                            chatArea.setText(String.join("\n", messages));
-                        });
+                        var messages = chatMessages.stream().map(ChatMessage::toString).toList();
+                        chatArea.setText(String.join("\n", messages));
                     });
                 });
     }
