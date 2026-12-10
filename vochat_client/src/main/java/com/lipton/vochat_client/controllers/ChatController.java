@@ -28,6 +28,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 public class ChatController {
@@ -68,9 +69,15 @@ public class ChatController {
     private void initialize() {
         chatLabel.setText("Room " + roomId.toString());
 
-        processOpenChat();
-        loadLocalKey();
-        subscribeToWs();
+        processOpenChat()
+                .thenRunAsync(this::loadLocalKey)
+                .thenRunAsync(this::subscribeToWs)
+                .exceptionally((error) -> {
+                    Platform.runLater(() ->
+                            chatInfoLabel.setText("Internal error from server: " + error.getMessage())
+                    );
+                    return null;
+                });
 
         sendMessageButton.setOnAction(_ -> sendMessage());
     }
@@ -98,23 +105,20 @@ public class ChatController {
                 });
     }
 
-    private void processOpenChat() {
+    private CompletableFuture<Void> processOpenChat() {
         var userId = application.getUserId();
         var jwtToken = application.getToken();
 
-        client
+        return client
                 .getRoomAsync(application.getToken(), roomId)
                 .thenComposeAsync(roomDto -> chatHandle.processOpenChat(userId, roomDto, jwtToken))
                 .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
-                .whenComplete((chatMessages, error) -> {
+                .thenAcceptAsync((chatMessages) -> {
                     Platform.runLater(() -> {
-                        if (error != null) {
-                            chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
-                            return;
-                        }
-
-                        var messages = chatMessages.stream().map(ChatMessage::toString).toList();
-                        chatArea.setText(String.join("\n", messages));
+                        Platform.runLater(() -> {
+                            var messages = chatMessages.stream().map(ChatMessage::toString).toList();
+                            chatArea.setText(String.join("\n", messages));
+                        });
                     });
                 });
     }
