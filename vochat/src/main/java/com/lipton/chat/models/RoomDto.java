@@ -10,6 +10,8 @@ public record RoomDto(
         BigInteger powNumber,
         BigInteger powPartnerNumber,
         BigInteger root,
-        BigInteger mod
+        BigInteger mod,
+        boolean isOnlineCreator,
+        boolean isOnlinePartner
 ) {
 }

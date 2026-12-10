@@ -59,11 +59,19 @@ public class RoomEntity {
         this.mod = mod;
     }
 
-    public RoomDto toRoomDto() {
+    public RoomDto toRoomDto(boolean isOnlineCreator, boolean isOnlinePartner) {
         BigInteger partnerPowNumber = this.partnerPowNumber == null ? null : new BigInteger(this.partnerPowNumber);
 
         return new RoomDto(
-                roomId, creatorId, partnerId, new BigInteger(powNumber), partnerPowNumber, new BigInteger(root), new BigInteger(mod)
+                roomId,
+                creatorId,
+                partnerId,
+                new BigInteger(powNumber),
+                partnerPowNumber,
+                new BigInteger(root),
+                new BigInteger(mod),
+                false,
+                false
         );
     }
 }

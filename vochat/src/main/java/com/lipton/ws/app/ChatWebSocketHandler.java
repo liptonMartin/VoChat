@@ -28,6 +28,10 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final SessionRegistry registry;
     private final ObjectMapper mapper;
 
+    public boolean isUserOnline(UUID userId) {
+        return registry.isExist(userId);
+    }
+
     public boolean isAllOnline(UUID[] userIds) {
         for (var userId : userIds)
             if (!registry.isExist(userId))

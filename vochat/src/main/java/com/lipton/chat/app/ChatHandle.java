@@ -54,7 +54,11 @@ public class ChatHandle {
         roomRepository.save(roomEntity);
         log.info("[{}] Successfully created room in DB", creatorId);
 
-        var roomDto = new RoomDto(roomId, creatorId, partnerId, powNumber, null, root, mod);
+        var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
+        var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
+        var roomDto = new RoomDto(
+                roomId, creatorId, partnerId, powNumber, null, root, mod, isOnlineCreator, isOnlinePartner
+        );
         var newRoomPayload = new NewRoomPayload(roomId, creatorId, powNumber, root, mod);
         var wsMessage = new WsMessage(newRoomPayload);
 
@@ -74,7 +78,10 @@ public class ChatHandle {
                 .findById(roomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
 
-        var roomDto = roomEntity.toRoomDto();
+        var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
+        var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
+
+        var roomDto = roomEntity.toRoomDto(isOnlineCreator, isOnlinePartner);
 
         if (isNotEqualRoom(roomDto, partnerId, creatorId, root, mod)) {
             log.error("[user: {}][room: {}] room details not equal. In DB: {}", partnerId, roomId, roomDto);
@@ -103,7 +110,7 @@ public class ChatHandle {
 
         log.info("[{}] Successfully got accepted rooms", userId);
 
-        return newRooms.stream().map(RoomEntity::toRoomDto).toList();
+        return newRooms.stream().map(this::fromRoomEntity).toList();
     }
 
     public List<RoomDto> fetchNewRooms(UUID userId) {
@@ -113,7 +120,7 @@ public class ChatHandle {
 
         log.info("[{}] Successfully fetched new rooms", userId);
 
-        return newRooms.stream().map(RoomEntity::toRoomDto).toList();
+        return newRooms.stream().map(this::fromRoomEntity).toList();
     }
 
     public ChatMessageDto publishMessage(UUID roomId, UUID senderId, byte[] message, long createdAt) {
@@ -163,7 +170,17 @@ public class ChatHandle {
         if (!Objects.equals(userId, creatorId) && !Objects.equals(userId, partnerId))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User don't have permissions for get this room");
 
-        return roomEntity.toRoomDto();
+        var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
+        var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
+
+        return roomEntity.toRoomDto(isOnlineCreator, isOnlinePartner);
+    }
+
+    private RoomDto fromRoomEntity(RoomEntity roomEntity) {
+        UUID creatorId = roomEntity.getCreatorId(), partnerId = roomEntity.getPartnerId();
+        var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
+        var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
+        return roomEntity.toRoomDto(isOnlineCreator, isOnlinePartner);
     }
 
 
