@@ -187,8 +187,7 @@ public class ChatController {
         }
     }
 
-    private void initializeConfig(Algorithm algorithm, String keyString) {
-        var key = keyString.getBytes(StandardCharsets.UTF_8);
+    private void initializeConfig(Algorithm algorithm, byte[] key) {
         this.config = switch (algorithm) {
             case Algorithm.RC6 -> new Rc6Config(key);
         };

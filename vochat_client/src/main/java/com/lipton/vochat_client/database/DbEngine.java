@@ -37,7 +37,7 @@ public class DbEngine implements AutoCloseable {
             statement.execute("""
                             CREATE TABLE IF NOT EXISTS keys (
                                 room_id UUID PRIMARY KEY NOT NULL,
-                                key TEXT,
+                                key BLOB,
                                 number TEXT NOT NULL
                             );
                     """);

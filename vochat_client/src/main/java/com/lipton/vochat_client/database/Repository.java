@@ -9,7 +9,7 @@ public class Repository {
 
     public Repository(Connection connection) {this.connection = connection;}
 
-    public String getKey(UUID roomId) throws SQLException {
+    public byte[] getKey(UUID roomId) throws SQLException {
         var sql = "SELECT key FROM keys WHERE room_id = ?";
 
         try (var statement = connection.prepareStatement(sql)) {
@@ -18,7 +18,7 @@ public class Repository {
             var result = statement.executeQuery();
 
             if (result.next())
-                return result.getString("key");
+                return result.getBytes("key");
         }
 
         return null;

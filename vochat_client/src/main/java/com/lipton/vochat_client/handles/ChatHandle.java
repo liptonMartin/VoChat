@@ -213,7 +213,7 @@ public class ChatHandle {
         }
     }
 
-    public String processPartnerAcceptRoom(
+    public byte[] processPartnerAcceptRoom(
             UUID roomId, BigInteger powPartnerPow, BigInteger mod
     ) throws SQLException, OperationNotSupportedException {
         var sql = "SELECT number FROM keys WHERE room_id = ?";
@@ -235,14 +235,12 @@ public class ChatHandle {
         var keyData = powPartnerPow.modPow(number, mod).toString();
 
         byte[] key;
-        String keyString;
 
         sql = "UPDATE keys SET key = ? WHERE room_id = ?";
         try (var statement = connection.prepareStatement(sql)) {
             key = MessageDigest.getInstance("MD5").digest(keyData.getBytes(StandardCharsets.UTF_8));
-            keyString = new String(key, StandardCharsets.UTF_8);
 
-            statement.setString(1, keyString);
+            statement.setBytes(1, key);
             statement.setObject(2, roomId);
 
             statement.execute();
@@ -251,7 +249,7 @@ public class ChatHandle {
             throw new RuntimeException(e);
         }
 
-        return keyString;
+        return key;
     }
 
     private void saveRoomLocal(UUID roomId, String number) throws SQLException {
@@ -265,13 +263,11 @@ public class ChatHandle {
         }
     }
 
-    private void saveKeyLocal(UUID roomId, byte[] keyBytes) throws SQLException {
-        var key = new String(keyBytes, StandardCharsets.UTF_8);
-
+    private void saveKeyLocal(UUID roomId, byte[] key) throws SQLException {
         var sql = "UPDATE keys SET key = ? WHERE room_id = ?";
 
         try (var statement = connection.prepareStatement(sql)) {
-            statement.setString(1, key);
+            statement.setBytes(1, key);
             statement.setObject(2, roomId);
 
             statement.execute();
