@@ -17,7 +17,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -184,14 +183,11 @@ public class ChatHandle {
         return context.encryptAsync(bytes);
     }
 
-    public CompletableFuture<ChatMessageDto> sendMessage(String token, byte[] encrypted, UUID roomId) {
-        var createdAt = Instant.now().toEpochMilli();
-
+    public CompletableFuture<ChatMessageDto> sendMessage(String token, byte[] encrypted, UUID roomId, long createdAt) {
         try {
             return client.sendMessage(token, roomId, encrypted, createdAt);
         } catch (JsonProcessingException e) {
-            log.error("Failed send message, error: {}", e.getMessage());
-            throw new CompletionException(e);
+            return CompletableFuture.failedFuture(e);
         }
     }
 

@@ -10,6 +10,15 @@ public record RoomDto(
         BigInteger powNumber,
         BigInteger powPartnerNumber,
         BigInteger root,
-        BigInteger mod
+        BigInteger mod,
+        boolean isOnlineCreator,
+        boolean isOnlinePartner
 ) {
+    public UUID peerId(UUID userId) {
+        return creatorId.equals(userId) ? partnerId : creatorId;
+    }
+
+    public boolean peerOnline(UUID userId) {
+        return creatorId.equals(userId) ? isOnlinePartner : isOnlineCreator;
+    }
 }

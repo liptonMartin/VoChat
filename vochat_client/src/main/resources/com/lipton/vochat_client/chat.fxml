@@ -11,6 +11,9 @@
         <VBox spacing="4" HBox.hgrow="ALWAYS">
             <Label fx:id="chatLabel" style="-fx-font-size: 20px;" maxWidth="Infinity"/>
             <Label fx:id="accountLabel" maxWidth="Infinity"/>
+            <HBox fx:id="presenceRow" alignment="CENTER_LEFT" spacing="8">
+                <Button fx:id="refreshPresenceButton" text="Обновить статус" onAction="#refreshPresence"/>
+            </HBox>
         </VBox>
     </HBox>
     <Label fx:id="chatInfoLabel" wrapText="true"/>

@@ -10,18 +10,24 @@ import com.lipton.vochat_client.crypto.models.Algorithm;
 import com.lipton.vochat_client.crypto.models.EncryptMode;
 import com.lipton.vochat_client.crypto.models.PaddingMode;
 import com.lipton.vochat_client.database.Repository;
+import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
 import com.lipton.vochat_client.payloads.AcceptRoomPayload;
 import com.lipton.vochat_client.payloads.MessagePayload;
+import com.lipton.vochat_client.payloads.UserOfflinePayload;
+import com.lipton.vochat_client.payloads.UserOnlinePayload;
 import com.lipton.vochat_client.payloads.WsMessage;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.util.Duration;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
@@ -40,7 +46,9 @@ import java.util.concurrent.CompletionException;
 public class ChatController {
     private final ObjectMapper mapper = new ObjectMapper();
     private Rc6Config config;
-    private CryptoContext cryptoContext;
+    private volatile CryptoContext cryptoContext;
+    private final PresenceIndicator presence = new PresenceIndicator();
+    private final PauseTransition deliveryTimeout = new PauseTransition(Duration.seconds(10));
 
     private final Application application;
     private final VoChatClient client;
@@ -49,6 +57,11 @@ public class ChatController {
     private final UUID roomId;
     private final String peerUsername;
     private volatile boolean active = true;
+    private UUID peerId;
+    private Boolean peerOnline;
+    private long presenceRevision;
+    private boolean checkingPresence;
+    private PendingMessage pendingMessage;
 
     public ChatController(Application application, ChatHandle chatHandle, UUID roomId, String peerUsername) {
         this.application = application;
@@ -64,6 +77,12 @@ public class ChatController {
 
     @FXML
     private Label accountLabel;
+
+    @FXML
+    private HBox presenceRow;
+
+    @FXML
+    private Button refreshPresenceButton;
 
     @FXML
     private Label chatInfoLabel;
@@ -82,6 +101,9 @@ public class ChatController {
         chatLabel.setText(peerUsername == null ? "Чат " + roomId.toString().substring(0, 8)
                 : "Чат с @" + peerUsername);
         accountLabel.setText("Вы вошли как @" + application.getUsername());
+        presenceRow.getChildren().addFirst(presence);
+        refreshPresenceButton.setDisable(true);
+        deliveryTimeout.setOnFinished(_ -> finishSend("Доставка не подтверждена. Черновик сохранён."));
         chatInfoLabel.setText("Загрузка переписки…");
         sendMessageButton.setDisable(true);
         messageField.setDisable(true);
@@ -91,6 +113,8 @@ public class ChatController {
                 .thenRun(() -> Platform.runLater(() -> {
                     if (active) {
                         subscribeToWs();
+                        refreshPresenceButton.setDisable(false);
+                        chatInfoLabel.setText(cryptoContext == null ? "Ожидаем обмен ключами" : "");
                         updateComposer();
                     }
                 }))
@@ -99,6 +123,7 @@ public class ChatController {
                         if (!active) {
                             return;
                         }
+                        refreshPresenceButton.setDisable(false);
                         if (error.getCause() instanceof PartnerNotAcceptRoom) {
                             subscribeToWs();
                             chatInfoLabel.setText("Собеседник ещё не принял приглашение");
@@ -116,15 +141,80 @@ public class ChatController {
     @FXML
     private void back() {
         active = false;
+        deliveryTimeout.stop();
         application.unsubscribeToWs(roomId.toString());
         application.refreshPage(application.loadHomeView());
     }
 
     private void updateComposer() {
         boolean ready = cryptoContext != null;
-        sendMessageButton.setDisable(!ready);
+        sendMessageButton.setDisable(!ready || !Boolean.TRUE.equals(peerOnline) || checkingPresence || pendingMessage != null);
         messageField.setDisable(!ready);
-        chatInfoLabel.setText(ready ? "" : "Ожидаем обмен ключами");
+    }
+
+    private void setPeerOnline(Boolean online) {
+        peerOnline = online;
+        presence.setOnline(online);
+        updateComposer();
+    }
+
+    private void applyRoomPresence(RoomDto room, UUID userId) {
+        peerId = room.peerId(userId);
+        setPeerOnline(room.peerOnline(userId));
+    }
+
+    @FXML
+    private void refreshPresence() {
+        checkPresence(null);
+    }
+
+    private void checkPresence(Runnable ifOnline) {
+        if (checkingPresence) {
+            return;
+        }
+        checkingPresence = true;
+        if (cryptoContext != null && pendingMessage == null) {
+            chatInfoLabel.setText("");
+        }
+        refreshPresenceButton.setDisable(true);
+        updateComposer();
+        var revision = presenceRevision;
+        var userId = application.getUserId();
+        client.getRoomAsync(application.getToken(), roomId).whenComplete((room, error) -> Platform.runLater(() -> {
+            if (!active) {
+                return;
+            }
+            checkingPresence = false;
+            refreshPresenceButton.setDisable(false);
+            if (error != null) {
+                if (revision == presenceRevision) {
+                    setPeerOnline(null);
+                }
+                log.warn("Failed to refresh presence for room {}", roomId, error);
+                chatInfoLabel.setText("Не удалось проверить статус. Попробуйте ещё раз.");
+                updateComposer();
+                return;
+            }
+            if (revision == presenceRevision) {
+                applyRoomPresence(room, userId);
+            }
+            if (ifOnline != null && Boolean.TRUE.equals(peerOnline)) {
+                ifOnline.run();
+            }
+            updateComposer();
+        }));
+    }
+
+    private void onPeerPresence(UUID userId, boolean online) {
+        Platform.runLater(() -> {
+            if (active && userId.equals(peerId)) {
+                presenceRevision++;
+                setPeerOnline(online);
+                if (!online && pendingMessage != null) {
+                    finishSend("Собеседник не в сети. Черновик сохранён.");
+                }
+            }
+        });
     }
 
     @FXML
@@ -133,21 +223,56 @@ public class ChatController {
         if (message.isBlank() || sendMessageButton.isDisabled())
             return;
 
+        checkPresence(() -> sendCheckedMessage(message));
+    }
+
+    private void sendCheckedMessage(String message) {
+        var current = new PendingMessage(Instant.now().toEpochMilli(), message);
+        pendingMessage = current;
+        updateComposer();
+        chatInfoLabel.setText("");
+        deliveryTimeout.playFromStart();
         var token = application.getToken();
         chatHandle
                 .encryptMessageAsync(cryptoContext, message)
-                .thenCompose(encrypted -> chatHandle.sendMessage(token, encrypted, roomId))
-                .whenComplete((_, error) -> {
-                    Platform.runLater(() -> {
-                        if (error != null) {
-                            chatInfoLabel.setText("Пришел ответ от сервера: " + error.getMessage());
-                            return;
-                        }
+                .whenComplete((encrypted, error) -> Platform.runLater(() -> {
+                    if (!active || pendingMessage != current) {
+                        return;
+                    }
+                    if (error != null) {
+                        failSend(error);
+                    } else if (!Boolean.TRUE.equals(peerOnline)) {
+                        finishSend("Статус собеседника изменился. Черновик сохранён.");
+                    } else {
+                        chatHandle.sendMessage(token, encrypted, roomId, current.createdAt())
+                                .whenComplete((_, sendError) -> Platform.runLater(() -> {
+                                    if (active && pendingMessage == current && sendError != null) {
+                                        failSend(sendError);
+                                    }
+                                }));
+                    }
+                }));
+    }
 
-                        messageField.clear();
-                    });
+    private void confirmDelivery(long createdAt) {
+        if (active && pendingMessage != null && pendingMessage.createdAt() == createdAt) {
+            if (messageField.getText().equals(pendingMessage.text())) {
+                messageField.clear();
+            }
+            finishSend("");
+        }
+    }
 
-                });
+    private void failSend(Throwable error) {
+        log.warn("Failed to send message to room {}", roomId, error);
+        finishSend("Не удалось отправить сообщение. Черновик сохранён.");
+    }
+
+    private void finishSend(String status) {
+        deliveryTimeout.stop();
+        pendingMessage = null;
+        chatInfoLabel.setText(status);
+        updateComposer();
     }
 
     private CompletableFuture<Void> processOpenChat() {
@@ -157,9 +282,13 @@ public class ChatController {
         return client
                 .getRoomAsync(application.getToken(), roomId)
                 .thenComposeAsync(roomDto -> {
+                    Platform.runLater(() -> {
+                        if (active) {
+                            applyRoomPresence(roomDto, userId);
+                        }
+                    });
                     if (peerUsername == null) {
-                        var peerId = userId.equals(roomDto.creatorId()) ? roomDto.partnerId() : roomDto.creatorId();
-                        loadPeerUsername(jwtToken, peerId);
+                        loadPeerUsername(jwtToken, roomDto.peerId(userId));
                     }
                     return chatHandle.processOpenChat(userId, roomDto, jwtToken);
                 })
@@ -209,7 +338,11 @@ public class ChatController {
                     var chatMessageDto = payload.toChatMessageDto(roomId); // FIXME: room_id должен передаваться, иначе непонятно в какой именно чат было отправлено сообщение
 
                     var cipherText = chatMessageDto.message();
-                    var direction = Objects.equals(payload.senderId(), application.getUserId()) ? "outgoing" : "incoming";
+                    boolean ownMessage = Objects.equals(payload.senderId(), application.getUserId());
+                    if (ownMessage) {
+                        Platform.runLater(() -> confirmDelivery(payload.createdAt()));
+                    }
+                    var direction = ownMessage ? "outgoing" : "incoming";
                     var context = cryptoContext;
                     log.info("ws[{}]: received {} MESSAGE, createdAt={}, cryptoReady={}",
                             roomId, direction, payload.createdAt(), context != null);
@@ -243,6 +376,10 @@ public class ChatController {
                         UUID id, String powPartnerNumber, String mod
                 )) {
                     processAcceptRoomPayload(id, powPartnerNumber, mod);
+                } else if (wsMessage.payload() instanceof UserOfflinePayload payload) {
+                    onPeerPresence(payload.userId(), false);
+                } else if (wsMessage.payload() instanceof UserOnlinePayload payload) {
+                    onPeerPresence(payload.userId(), true);
                 } else {
                     log.info("ws[{}]: skip handle {}", roomId, wsMessage.payload().getClass());
                 }
@@ -266,7 +403,10 @@ public class ChatController {
             // TODO: использоваь значения из комнаты, а не хардкод
             initializeConfig(Algorithm.RC6, key);
             initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
-            Platform.runLater(this::updateComposer);
+            Platform.runLater(() -> {
+                chatInfoLabel.setText("");
+                updateComposer();
+            });
         } catch (SQLException | OperationNotSupportedException e) {
             log.error("Failed to process partner accept room: {}", e.getMessage());
         }
@@ -294,4 +434,6 @@ public class ChatController {
 
         return String.format("[%s] %s: %s", date, username, message);
     }
+
+    private record PendingMessage(long createdAt, String text) {}
 }

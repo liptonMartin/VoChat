@@ -6,10 +6,13 @@ import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.payloads.NewRoomPayload;
+import com.lipton.vochat_client.payloads.UserOfflinePayload;
+import com.lipton.vochat_client.payloads.UserOnlinePayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -17,8 +20,10 @@ import javafx.scene.input.KeyCode;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -30,6 +35,8 @@ public class HomeController {
     private final Application application;
     private final VoChatClient client;
     private final Map<UUID, String> usernames = new HashMap<>();
+    private final Map<UUID, Boolean> peerPresence = new HashMap<>();
+    private final Set<UUID> presenceEventsSinceRefresh = new HashSet<>();
     private final Map<UUID, RoomEntry> incomingInvitations = new HashMap<>();
     private boolean active = true;
 
@@ -72,10 +79,20 @@ public class HomeController {
 
     private void configureRoomList(ListView<RoomEntry> list, Button openButton) {
         list.setCellFactory(_ -> new ListCell<>() {
+            private final PresenceIndicator presence = new PresenceIndicator();
+
             @Override
             protected void updateItem(RoomEntry room, boolean empty) {
                 super.updateItem(room, empty);
-                setText(empty || room == null ? null : roomLabel(room));
+                if (empty || room == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                setText(roomLabel(room));
+                presence.setOnline(peerPresence.get(room.peerId()));
+                setContentDisplay(ContentDisplay.RIGHT);
+                setGraphic(presence);
             }
         });
         openButton.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
@@ -108,6 +125,7 @@ public class HomeController {
 
     @FXML
     private void fetchRooms() {
+        presenceEventsSinceRefresh.clear();
         refreshButton.setDisable(true);
         errorLabel.setText("Загрузка чатов…");
         var token = application.getToken();
@@ -141,9 +159,11 @@ public class HomeController {
             }
             var userId = application.getUserId();
             var entries = rooms.stream().map(room -> {
-                boolean creator = userId.equals(room.creatorId());
-                UUID peerId = creator ? room.partnerId() : room.creatorId();
-                return new RoomEntry(room.roomId(), peerId, pending && creator);
+                UUID peerId = room.peerId(userId);
+                if (!presenceEventsSinceRefresh.contains(peerId)) {
+                    peerPresence.put(peerId, room.peerOnline(userId));
+                }
+                return new RoomEntry(room.roomId(), peerId, pending && userId.equals(room.creatorId()));
             }).toList();
             target.getItems().setAll(entries);
             if (pending) {
@@ -153,6 +173,8 @@ public class HomeController {
                 newChatList.getItems().removeIf(room -> entries.stream()
                         .anyMatch(chat -> chat.roomId().equals(room.roomId())));
             }
+            chatList.refresh();
+            newChatList.refresh();
         }));
     }
 
@@ -168,11 +190,22 @@ public class HomeController {
                     var invitation = new RoomEntry(payload.roomId(), payload.creatorId(), false);
                     incomingInvitations.put(invitation.roomId(), invitation);
                     addInvitation(invitation);
+                } else if (wsMessage.payload() instanceof UserOfflinePayload payload) {
+                    updatePeerPresence(payload.userId(), false);
+                } else if (wsMessage.payload() instanceof UserOnlinePayload payload) {
+                    updatePeerPresence(payload.userId(), true);
                 }
             } catch (JsonProcessingException e) {
                 log.warn("Failed to read WebSocket event on home screen", e);
             }
         });
+    }
+
+    private void updatePeerPresence(UUID peerId, boolean online) {
+        presenceEventsSinceRefresh.add(peerId);
+        peerPresence.put(peerId, online);
+        chatList.refresh();
+        newChatList.refresh();
     }
 
     private void addInvitation(RoomEntry invitation) {
