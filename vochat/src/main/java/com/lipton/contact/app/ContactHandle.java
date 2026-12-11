@@ -69,12 +69,12 @@ public class ContactHandle {
 
         var inviter = usersById.get(inviterId);
         if (inviter == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inviter no longer exists");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inviter no longer exists");
         }
 
         var invitee = usersById.get(inviteeId);
         if (invitee == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invited user not found");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invited user not found");
         }
 
         if (contactRepository.acceptContact(inviterId, inviteeId) == 0) {
