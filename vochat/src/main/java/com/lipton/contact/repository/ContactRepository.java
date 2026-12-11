@@ -39,8 +39,10 @@ public interface ContactRepository extends JpaRepository<ContactEntity, ContactP
     @Modifying
     @Query("""
             DELETE ContactEntity c
-            WHERE (c.inviterId = :userId AND c.inviteeId = :deletingUserId)
-                OR (c.inviterId = :deletingUserId AND c.inviteeId = :userId)
+            WHERE (
+                        (c.inviterId = :userId AND c.inviteeId = :deletingUserId)
+                        OR (c.inviterId = :deletingUserId AND c.inviteeId = :userId)
+                )
                 AND c.status = 'ACCEPTED'
             """)
     int deleteContact(@Param("userId") UUID userId, @Param("deletingUserId") UUID deletingUserId);
