@@ -1,16 +1,23 @@
 package com.lipton.contact.app;
 
 
+import com.lipton.auth.entities.UserEntity;
+import com.lipton.auth.repository.UserRepository;
 import com.lipton.contact.dto.ContactDto;
 import com.lipton.contact.entites.ContactEntity;
+import com.lipton.contact.entites.ContactStatus;
 import com.lipton.contact.repository.ContactRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -18,14 +25,36 @@ import java.util.UUID;
 public class ContactHandle {
 
     private final ContactRepository contactRepository;
+    private final UserRepository userRepository;
 
-    public ContactDto inviteUser(UUID user1Id, UUID user2Id) {
-        if (user1Id.equals(user2Id))
+    @Transactional
+    public ContactDto inviteUser(UUID inviterId, UUID inviteeId) {
+        if (inviterId.equals(inviteeId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot invite yourself");
+        }
 
-        var contactEntity = new ContactEntity(user1Id, user2Id);
-        contactRepository.save(contactEntity);
+        var usersById = userRepository.findAllById(List.of(inviterId, inviteeId))
+                .stream()
+                .collect(Collectors.toMap(UserEntity::getUserId, Function.identity()));
 
-        return contactEntity.toDto();
+        var inviter = usersById.get(inviterId);
+        if (inviter == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inviter no longer exists");
+        }
+
+        var invitee = usersById.get(inviteeId);
+        if (invitee == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invited user not found");
+        }
+
+        if (contactRepository.saveNewContact(inviterId, inviteeId) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Contact already exists");
+        }
+
+        return new ContactDto(
+                inviterId, inviter.getUsername(),
+                inviteeId, invitee.getUsername(),
+                ContactStatus.PENDING
+        );
     }
 }

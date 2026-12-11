@@ -27,12 +27,12 @@ public class ContactController {
     public ResponseEntity<ContactDto> inviteUser(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody InviteContactBody body
     ) {
-        var user1Id = Optional
+        var inviteeIdString = Optional
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
 
-        var user2Id = body.userId();
-        var contactDto = contactHandle.inviteUser(UUID.fromString(user1Id), user2Id);
+        var inviterId = body.inviterId();
+        var contactDto = contactHandle.inviteUser(UUID.fromString(inviteeIdString), inviterId);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(contactDto);
     }
