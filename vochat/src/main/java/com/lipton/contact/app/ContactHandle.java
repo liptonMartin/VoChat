@@ -29,6 +29,7 @@ public class ContactHandle {
     @Transactional
     public ContactDto inviteUser(UUID inviterId, UUID inviteeId) {
         if (inviterId.equals(inviteeId)) {
+            log.warn("User {} tried to invite themselves", inviterId);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot invite yourself");
         }
 
@@ -38,18 +39,22 @@ public class ContactHandle {
 
         var inviter = usersById.get(inviterId);
         if (inviter == null) {
+            log.warn("Cannot create a contact invitation because signed-in user {} no longer exists", inviterId);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inviter no longer exists");
         }
 
         var invitee = usersById.get(inviteeId);
         if (invitee == null) {
+            log.warn("User {} tried to invite user {}, who does not exist", inviterId, inviteeId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invited user not found");
         }
 
         if (contactRepository.saveNewContact(inviterId, inviteeId) == 0) {
+            log.warn("User {} tried to invite user {}, but an invitation or contact already exists", inviterId, inviteeId);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Contact already exists");
         }
 
+        log.info("User {} created a contact invitation for user {}", inviterId, inviteeId);
         return new ContactDto(
                 inviterId, inviter.getUsername(),
                 inviteeId, invitee.getUsername(),
@@ -60,6 +65,7 @@ public class ContactHandle {
     @Transactional
     public ContactDto acceptInvitation(UUID inviterId, UUID inviteeId) {
         if (inviterId.equals(inviteeId)) {
+            log.warn("User {} tried to accept a contact invitation from themselves", inviteeId);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot accept invite yourself");
         }
 
@@ -69,18 +75,22 @@ public class ContactHandle {
 
         var inviter = usersById.get(inviterId);
         if (inviter == null) {
+            log.warn("User {} tried to accept a contact invitation from user {}, who no longer exists", inviteeId, inviterId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inviter no longer exists");
         }
 
         var invitee = usersById.get(inviteeId);
         if (invitee == null) {
+            log.warn("Cannot accept a contact invitation because signed-in user {} no longer exists", inviteeId);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invited user not found");
         }
 
         if (contactRepository.acceptContact(inviterId, inviteeId) == 0) {
+            log.warn("User {} tried to accept an invitation from user {}, but no invitation is pending", inviteeId, inviterId);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Contact already accepted or invitation not found");
         }
 
+        log.info("User {} accepted a contact invitation from user {}", inviteeId, inviterId);
         return new ContactDto(
                 inviterId, inviter.getUsername(),
                 inviteeId, invitee.getUsername(),
@@ -92,26 +102,36 @@ public class ContactHandle {
     @Transactional
     public void declineInvitation(UUID inviterId, UUID inviteeId) {
         if (inviterId.equals(inviteeId)) {
+            log.warn("User {} tried to decline a contact invitation from themselves", inviteeId);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot decline invite yourself");
         }
 
         if (contactRepository.declineContact(inviterId, inviteeId) == 0) {
+            log.warn("User {} tried to decline an invitation from user {}, but no invitation is pending", inviteeId, inviterId);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Contact already declined or invitation not found");
         }
+
+        log.info("User {} declined a contact invitation from user {}", inviteeId, inviterId);
     }
 
     @Transactional
     public void deleteContact(UUID userId, UUID deleteUserId) {
         if (userId.equals(deleteUserId)) {
+            log.warn("User {} tried to remove themselves from their contacts", userId);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot delete contact yourself");
         }
 
         if (contactRepository.deleteContact(userId, deleteUserId) == 0) {
+            log.warn("User {} tried to remove user {} from their contacts, but no accepted contact exists", userId, deleteUserId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Contact not found");
         }
+
+        log.info("User {} removed user {} from their contacts", userId, deleteUserId);
     }
 
     public List<ContactDto> listContact(UUID userId) {
-        return contactRepository.findAllContacts(userId);
+        var contacts = contactRepository.findAllContacts(userId);
+        log.info("Loaded the contact list for user {} ({} entries)", userId, contacts.size());
+        return contacts;
     }
 }
