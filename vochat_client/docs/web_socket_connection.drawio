@@ -1,0 +1,53 @@
+<mxfile host="Electron">
+  <diagram name="Страница-1" id="Hi4Tg7I12JVjE5xGRcDx">
+    <mxGraphModel dx="899" dy="771" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-19" edge="1" parent="1" source="J3uzZ_nD1AD2z2gFnWOM-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A7766;fontColor=#66574A;strokeWidth=1.25;fontSize=11;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="240" y="230" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="Login Controller" vertex="1">
+          <mxGeometry height="60" width="120" x="40" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="WS connection" vertex="1">
+          <mxGeometry height="60" width="120" x="680" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-9" edge="1" parent="1" source="J3uzZ_nD1AD2z2gFnWOM-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A7766;fontColor=#66574A;strokeWidth=1.25;fontSize=11;" target="J3uzZ_nD1AD2z2gFnWOM-2" value="start">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="WS handler" vertex="1">
+          <mxGeometry height="60" width="120" x="470" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="Chat Controller" vertex="1">
+          <mxGeometry height="60" width="120" x="340" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-16" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="Home Controller" vertex="1">
+          <mxGeometry height="60" width="120" x="570" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-21" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A7766;fontColor=#66574A;strokeWidth=1.25;fontSize=11;" target="J3uzZ_nD1AD2z2gFnWOM-4" value="start">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="360" y="230" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-23" parent="1" style="verticalAlign=top;align=left;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;rounded=0;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="Application" vertex="1">
+          <mxGeometry height="90" width="144" x="240" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-31" edge="1" parent="1" source="J3uzZ_nD1AD2z2gFnWOM-28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;strokeColor=#8A7766;fontColor=#66574A;strokeWidth=1.25;fontSize=11;" target="J3uzZ_nD1AD2z2gFnWOM-4" value="subscribe">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-28" parent="1" style="verticalAlign=top;align=left;spacingTop=8;spacingLeft=2;spacingRight=12;shape=cube;size=10;direction=south;fontStyle=4;html=1;whiteSpace=wrap;rounded=0;fillColor=#FBF2E3;strokeColor=#D6B07A;fontColor=#2B2520;strokeWidth=1;fontSize=13;" value="Application" vertex="1">
+          <mxGeometry height="90" width="144" x="458" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-29" edge="1" parent="1" source="J3uzZ_nD1AD2z2gFnWOM-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=50;entryDy=144;entryPerimeter=0;strokeColor=#8A7766;fontColor=#66574A;strokeWidth=1.25;fontSize=11;" target="J3uzZ_nD1AD2z2gFnWOM-28">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="J3uzZ_nD1AD2z2gFnWOM-30" edge="1" parent="1" source="J3uzZ_nD1AD2z2gFnWOM-16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=40;entryDy=0;entryPerimeter=0;strokeColor=#8A7766;fontColor=#66574A;strokeWidth=1.25;fontSize=11;" target="J3uzZ_nD1AD2z2gFnWOM-28">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
