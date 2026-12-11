@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml" spacing="10" prefWidth="540" prefHeight="500">
+    <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <Label text="Контакты" style="-fx-font-size: 22px;"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="backButton" text="Назад" onAction="#back" cancelButton="true"/>
+    </HBox>
+    <HBox spacing="10">
+        <Button fx:id="addButton" text="Добавить контакт" onAction="#addContact"/>
+        <Button fx:id="refreshButton" text="Обновить" onAction="#refresh"/>
+    </HBox>
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+        <Tab text="Принятые">
+            <VBox spacing="10">
+                <ListView fx:id="acceptedList" accessibleText="Принятые контакты" VBox.vgrow="ALWAYS"/>
+                <Button fx:id="deleteButton" text="Удалить контакт" onAction="#deleteContact"/>
+            </VBox>
+        </Tab>
+        <Tab text="Входящие">
+            <VBox spacing="10">
+                <ListView fx:id="incomingList" accessibleText="Входящие приглашения" VBox.vgrow="ALWAYS"/>
+                <HBox spacing="10">
+                    <Button fx:id="acceptButton" text="Принять" onAction="#acceptInvitation"/>
+                    <Button fx:id="declineButton" text="Отклонить" onAction="#declineInvitation"/>
+                </HBox>
+            </VBox>
+        </Tab>
+        <Tab text="Исходящие">
+            <ListView fx:id="outgoingList" accessibleText="Исходящие приглашения"/>
+        </Tab>
+    </TabPane>
+    <Label fx:id="statusLabel" wrapText="true"/>
+</VBox>

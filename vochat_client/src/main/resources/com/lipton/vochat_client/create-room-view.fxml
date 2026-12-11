@@ -8,10 +8,11 @@
     <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
     <Label text="Новый чат" style="-fx-font-size: 22px;"/>
     <Label text="Собеседник"/>
-    <ComboBox fx:id="usersComboBox" promptText="Выберите пользователя" maxWidth="Infinity"/>
+    <ComboBox fx:id="contactsComboBox" promptText="Выберите контакт" maxWidth="Infinity"/>
     <Label fx:id="errorLabel" wrapText="true"/>
     <HBox spacing="10">
         <Button fx:id="backButton" text="К списку чатов" cancelButton="true"/>
+        <Button fx:id="contactsButton" text="К контактам" onAction="#openContacts"/>
         <Button fx:id="createRoom" text="Отправить приглашение" defaultButton="true"/>
     </HBox>
 </VBox>

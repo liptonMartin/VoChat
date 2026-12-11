@@ -102,6 +102,27 @@ public class VoChatClient {
         return genericRequest(request, new TypeReference<>() {});
     }
 
+    public CompletableFuture<List<ContactDto>> getContactsAsync(String jwtToken) {
+        var request = createGetAuthRequest(url + "/contact/list", jwtToken);
+        return genericRequest(request, new TypeReference<>() {});
+    }
+
+    public CompletableFuture<Void> inviteContactAsync(String jwtToken, UUID inviteeId) {
+        return postContactAsync(jwtToken, "/invite", new InviteContactBody(inviteeId));
+    }
+
+    public CompletableFuture<Void> acceptContactAsync(String jwtToken, UUID inviterId) {
+        return postContactAsync(jwtToken, "/invite/accept", new ProcessInvitationBody(inviterId));
+    }
+
+    public CompletableFuture<Void> declineContactAsync(String jwtToken, UUID inviterId) {
+        return postContactAsync(jwtToken, "/invite/decline", new ProcessInvitationBody(inviterId));
+    }
+
+    public CompletableFuture<Void> deleteContactAsync(String jwtToken, UUID userId) {
+        return postContactAsync(jwtToken, "/delete", new DeleteContactBody(userId));
+    }
+
     public CompletableFuture<RoomDto> getRoomAsync(String jwtToken, UUID roomId) {
         var url = this.url + "/chat?roomId=" + roomId;
         var request = createGetAuthRequest(url, jwtToken);
@@ -120,19 +141,33 @@ public class VoChatClient {
         return genericRequest(request, new TypeReference<>() {});
     }
 
-    private <T> CompletableFuture<T> genericRequest(HttpRequest request, TypeReference<T> type) {
-        return client
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300)
-                        throw new RuntimeException("Http error: " + response.statusCode());
+    private CompletableFuture<Void> postContactAsync(String jwtToken, String path, Object body) {
+        try {
+            var json = HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body));
+            var request = createPostAuthRequest(jwtToken, url + "/contact" + path, json);
+            return sendRequest(request).thenAccept(_ -> {});
+        } catch (JsonProcessingException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
 
-                    try {
-                        return objectMapper.readValue(response.body(), type);
-                    } catch (JsonProcessingException e) {
-                        throw new CompletionException(e);
-                    }
-                });
+    private <T> CompletableFuture<T> genericRequest(HttpRequest request, TypeReference<T> type) {
+        return sendRequest(request).thenApply(body -> {
+            try {
+                return objectMapper.readValue(body, type);
+            } catch (JsonProcessingException e) {
+                throw new CompletionException(e);
+            }
+        });
+    }
+
+    private CompletableFuture<String> sendRequest(HttpRequest request) {
+        return client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new RuntimeException("Http error: " + response.statusCode());
+            }
+            return response.body();
+        });
     }
 
     private HttpRequest createPostRequest(String url, HttpRequest.BodyPublisher body) {

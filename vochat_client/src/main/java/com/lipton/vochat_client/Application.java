@@ -20,6 +20,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 @Slf4j
 public class Application extends javafx.application.Application {
@@ -171,6 +172,12 @@ public class Application extends javafx.application.Application {
         var loader = new FXMLLoader(Application.class.getResource("home-view.fxml"));
         loader.setController(new HomeController(this));
         return new FxmlView(loader, "VoChat — Чаты");
+    }
+
+    public FxmlView loadContactsView(Supplier<FxmlView> previousView) {
+        var loader = new FXMLLoader(Application.class.getResource("contacts-view.fxml"));
+        loader.setController(new ContactsController(this, previousView));
+        return new FxmlView(loader, "VoChat — Контакты");
     }
 
     public FxmlView loadCreateRoomView() {

@@ -129,7 +129,7 @@ public class HomeController {
         refreshButton.setDisable(true);
         errorLabel.setText("Загрузка чатов…");
         var token = application.getToken();
-        var contacts = client.getUsersAsync(token).whenComplete((users, error) -> Platform.runLater(() -> {
+        var usersRequest = client.getUsersAsync(token).whenComplete((users, error) -> Platform.runLater(() -> {
             if (!active || error != null) {
                 if (error != null) {
                     log.warn("Failed to load usernames", error);
@@ -142,7 +142,7 @@ public class HomeController {
         }));
         var invitations = loadRooms(newChatList, client.fetchNewRooms(token), true);
         var chats = loadRooms(chatList, client.fetchAcceptedRooms(token), false);
-        CompletableFuture.allOf(chats, invitations, contacts).whenComplete((_, error) -> Platform.runLater(() -> {
+        CompletableFuture.allOf(chats, invitations, usersRequest).whenComplete((_, error) -> Platform.runLater(() -> {
             if (active) {
                 refreshButton.setDisable(false);
                 errorLabel.setText(error == null ? "" : "Не удалось обновить все данные. Попробуйте ещё раз.");
@@ -219,6 +219,12 @@ public class HomeController {
     private void createRoom() {
         leaveHome();
         application.refreshPage(application.loadCreateRoomView());
+    }
+
+    @FXML
+    private void openContacts() {
+        leaveHome();
+        application.refreshPage(application.loadContactsView(application::loadHomeView));
     }
 
     @FXML

@@ -15,6 +15,7 @@
     </HBox>
     <HBox spacing="10">
         <Button text="Новый чат" onAction="#createRoom"/>
+        <Button text="Контакты" onAction="#openContacts"/>
         <Button fx:id="refreshButton" text="Обновить" onAction="#fetchRooms"/>
     </HBox>
     <HBox alignment="CENTER_LEFT" spacing="10">
