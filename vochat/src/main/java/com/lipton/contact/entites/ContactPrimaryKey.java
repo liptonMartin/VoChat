@@ -6,14 +6,14 @@ import java.util.UUID;
 
 public class ContactPrimaryKey implements Serializable {
 
-    private UUID user1Id;
-    private UUID user2Id;
+    private UUID inviterId;
+    private UUID inviteeId;
 
     public ContactPrimaryKey() {}
 
-    public ContactPrimaryKey(UUID user1Id, UUID user2Id) {
-        this.user1Id = user1Id;
-        this.user2Id = user2Id;
+    public ContactPrimaryKey(UUID inviterId, UUID inviteeId) {
+        this.inviterId = inviterId;
+        this.inviteeId = inviteeId;
     }
 
     @Override
@@ -21,11 +21,11 @@ public class ContactPrimaryKey implements Serializable {
         if (this == o) return true;
         if (!(o instanceof ContactPrimaryKey that)) return false;
 
-        return Objects.equals(user1Id, that.user1Id) && Objects.equals(user2Id, that.user2Id);
+        return Objects.equals(inviterId, that.inviterId) && Objects.equals(inviteeId, that.inviteeId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(user1Id, user2Id);
+        return Objects.hash(inviterId, inviteeId);
     }
 }
