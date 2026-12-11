@@ -4,4 +4,6 @@ import com.lipton.contact.entites.ContactStatus;
 
 import java.util.UUID;
 
-public record ContactDto(UUID user1Id, String username1, UUID user2Id, String username2, ContactStatus status) {}
+public record ContactDto(
+        UUID inviterId, String inviterUsername, UUID inviteeId, String inviteeUsername, ContactStatus status
+) {}
