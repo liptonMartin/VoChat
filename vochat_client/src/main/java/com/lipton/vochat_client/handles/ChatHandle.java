@@ -1,6 +1,7 @@
 package com.lipton.vochat_client.handles;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.google.common.hash.Hashing;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.crypto.context.CryptoContext;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
@@ -186,7 +187,8 @@ public class ChatHandle {
 
     public CompletableFuture<ChatMessageDto> sendMessage(String token, byte[] encrypted, UUID roomId, long createdAt) {
         try {
-            return client.sendMessage(token, roomId, encrypted, createdAt);
+            var accumulationHash = createAccumulationHash("message", createdAt, roomId);
+            return client.sendMessage(token, roomId, encrypted, createdAt, accumulationHash);
         } catch (JsonProcessingException e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -320,5 +322,15 @@ public class ChatHandle {
 
             statement.execute();
         }
+    }
+
+    private byte[] createAccumulationHash(String name, long createdAt, UUID roomId) {
+        return Hashing.murmur3_128()
+                .newHasher()
+                .putUnencodedChars(name)
+                .putLong(createdAt)
+                .putUnencodedChars(roomId.toString())
+                .hash()
+                .asBytes();
     }
 }

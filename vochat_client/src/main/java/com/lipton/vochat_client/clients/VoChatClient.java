@@ -84,11 +84,11 @@ public class VoChatClient {
     }
 
     public CompletableFuture<ChatMessageDto> sendMessage(
-            String jwtToken, UUID roomId, byte[] message, long createdAt
+            String jwtToken, UUID roomId, byte[] message, long createdAt, byte[] accumulationHash
     ) throws JsonProcessingException {
         var url = this.url + "/chat/send?roomId=" + roomId.toString();
 
-        var rawBody = new SendMessageBody(message, createdAt);
+        var rawBody = new SendMessageBody(message, createdAt, accumulationHash);
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 

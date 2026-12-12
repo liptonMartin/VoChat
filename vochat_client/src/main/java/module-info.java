@@ -7,6 +7,7 @@ module com.lipton.vochat_client {
     requires org.slf4j;
     requires java.sql;
     requires org.xerial.sqlitejdbc;
+    requires com.google.common;
 
     opens com.lipton.vochat_client to javafx.fxml;
     exports com.lipton.vochat_client;
