@@ -13,6 +13,7 @@ import com.lipton.vochat_client.database.Repository;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
+import com.lipton.vochat_client.models.ChatMessage;
 import com.lipton.vochat_client.payloads.AcceptRoomPayload;
 import com.lipton.vochat_client.payloads.MessagePayload;
 import com.lipton.vochat_client.payloads.UserOfflinePayload;
@@ -309,7 +310,7 @@ public class ChatController {
                             return;
                         }
                         removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
-                        addFileMessage(file.getName(), file.toPath(), application.getUsername(), createdAt);
+                        addFileMessage(file.toPath(), application.getUsername(), createdAt);
                     });
 
                     chatHandle.saveFileLocal(roomId, file.toPath(), application.getUsername(), createdAt);
@@ -385,7 +386,7 @@ public class ChatController {
                 .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
                 .thenAcceptAsync((chatMessages) -> {
                     Platform.runLater(() -> {
-                        chatMessages.forEach(message -> addTextMessage(message.toString()));
+                        chatMessages.forEach(this::addMessage);
                     });
                 });
     }
@@ -506,7 +507,7 @@ public class ChatController {
                             downloadChunks.remove(id);
                             removeTransferRow(incomingFilesPane, incomingFileRows, row);
                             if (active) {
-                                addFileMessage(filename, file, payload.senderUsername(), payload.createdAt());
+                                addFileMessage(file, payload.senderUsername(), payload.createdAt());
                             }
 
                         } else {
@@ -552,6 +553,15 @@ public class ChatController {
         pane.setVisible(!rows.getChildren().isEmpty());
     }
 
+    private void addMessage(ChatMessage message) {
+        if (message.isFile()) {
+            var path = Path.of(message.message());
+            addFileMessage(path, message.senderUsername(), message.createdAt());
+            return;
+        }
+        addTextMessage(message.toString());
+    }
+
     private void addTextMessage(String message) {
         var label = new Label(message);
         label.setWrapText(true);
@@ -559,8 +569,8 @@ public class ChatController {
         addChatRow(label);
     }
 
-    private void addFileMessage(String filename, Path file, String username, long createdAt) {
-        var link = new Hyperlink(filename);
+    private void addFileMessage(Path file, String username, long createdAt) {
+        var link = new Hyperlink(file.getFileName().toString());
         link.setWrapText(true);
         link.setTooltip(new Tooltip("Показать папку файла"));
         link.setOnAction(_ -> {

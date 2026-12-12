@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-public record ChatMessage(String message, String senderUsername, long createdAt) {
+public record ChatMessage(String message, String senderUsername, long createdAt, boolean isFile) {
     @Override
     public @NonNull String toString() {
         String date = Instant.ofEpochMilli(createdAt)

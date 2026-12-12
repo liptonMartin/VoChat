@@ -153,7 +153,7 @@ public class ChatHandle {
     }
 
     public CompletableFuture<List<ChatMessage>> loadChat(UUID roomId) {
-        var getMessagesSql = "SELECT message, sender_username, created_at FROM messages WHERE room_id = ? LIMIT 50";
+        var getMessagesSql = "SELECT message, sender_username, created_at, is_file FROM messages WHERE room_id = ? LIMIT 50";
         var getKeySql = "SELECT key FROM keys WHERE room_id = ?";
 
         try (
@@ -177,8 +177,9 @@ public class ChatHandle {
                 var message = messagesResult.getString("message");
                 var senderUsername = messagesResult.getString("sender_username");
                 var createdAt = messagesResult.getLong("created_at");
+                var isFile = messagesResult.getBoolean("is_file");
 
-                var chatMessage = new ChatMessage(message, senderUsername, createdAt);
+                var chatMessage = new ChatMessage(message, senderUsername, createdAt, isFile);
                 messages.add(chatMessage);
             }
 
