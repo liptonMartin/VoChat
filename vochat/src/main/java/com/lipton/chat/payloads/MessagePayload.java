@@ -8,6 +8,7 @@ public record MessagePayload(
         UUID roomId,
         UUID senderId,
         String senderUsername,
+        String filename,
         byte[] message,
         long createdAt,
         byte[] accumulationHash,

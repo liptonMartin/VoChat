@@ -7,6 +7,7 @@ public record RabbitMessagePayload(
         byte[] message,
         UUID senderId,
         String senderUsername,
+        String filename,
         long createdAt,
         byte[] accumulationHash,
         boolean isFile,

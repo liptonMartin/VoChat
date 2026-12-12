@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record SendMessageBody(
         @NotNull byte[] message,
+        @NotNull String filename,
         @NotNull long createdAt,
         @NotNull byte[] accumulationHash,
         @NotNull boolean isFile,
@@ -11,6 +12,6 @@ public record SendMessageBody(
         @NotNull int chunkCount
 ) {
     public SendMessageBody(byte[] message, long createdAt, byte[] accumulationHash) {
-        this(message, createdAt, accumulationHash, false, 1, 1);
+        this(message, "", createdAt, accumulationHash, false, 1, 1);
     }
 }

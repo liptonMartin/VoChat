@@ -83,6 +83,7 @@ public class ChatController {
                 roomId,
                 UUID.fromString(userId),
                 body.message(),
+                body.filename(),
                 body.createdAt(),
                 body.accumulationHash(),
                 body.isFile(),
