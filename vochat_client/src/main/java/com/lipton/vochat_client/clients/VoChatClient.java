@@ -5,7 +5,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.bodies.*;
 import com.lipton.vochat_client.dto.*;
-import com.lipton.vochat_client.models.ChatMessage;
 
 import java.math.BigInteger;
 import java.net.URI;
@@ -83,12 +82,31 @@ public class VoChatClient {
         return genericRequest(request, new TypeReference<>() {});
     }
 
-    public CompletableFuture<Void> sendMessage(
+    public CompletableFuture<Void> sendTextMessage(
             String jwtToken, UUID roomId, byte[] message, long createdAt, byte[] accumulationHash
     ) throws JsonProcessingException {
         var url = this.url + "/chat/send?roomId=" + roomId.toString();
 
         var rawBody = new SendMessageBody(message, createdAt, accumulationHash);
+        var json = objectMapper.writeValueAsString(rawBody);
+        var body = HttpRequest.BodyPublishers.ofString(json);
+
+        var request = createPostAuthRequest(jwtToken, url, body);
+        return genericRequest(request, new TypeReference<>() {});
+    }
+
+    public CompletableFuture<Void> sendFileMessage(
+            String jwtToken,
+            UUID roomId,
+            byte[] message,
+            long createdAt,
+            byte[] accumulationHash,
+            long currentChunk,
+            long chunkCount
+    ) throws JsonProcessingException {
+        var url = this.url + "/chat/send?roomId=" + roomId.toString();
+
+        var rawBody = new SendMessageBody(message, createdAt, accumulationHash, true, currentChunk, chunkCount);
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 

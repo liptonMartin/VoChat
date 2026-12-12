@@ -31,10 +31,12 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
+import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
 import java.io.File;
+import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -252,20 +254,25 @@ public class ChatController {
         pendingMessage = new PendingMessage(createdAt, "sending file");
         updateComposer();
 
-        chatHandle
-                .sendFileAsync(token, file, roomId, createdAt)
-                .whenComplete((_, error) -> Platform.runLater(() -> {
-                    if (error != null) {
-                        log.error("fail to send file, error: {}", error.getMessage());
-                        failSend(error);
-                    } else if (!Boolean.TRUE.equals(peerOnline)) {
-                        finishSend("Статус собеседника изменился. Черновик сохранён.");
-                    } else {
-                        log.info("Файл успешно отправлен на сервер");
-                        finishSend("");
-                    }
+        try {
+            chatHandle
+                    .sendFileAsync(token, cryptoContext, file, roomId, createdAt)
+                    .whenComplete((_, error) -> Platform.runLater(() -> {
+                        if (error != null) {
+                            log.error("fail to send file, error: {}", error.getMessage());
+                            failSend(error);
+                        } else if (!Boolean.TRUE.equals(peerOnline)) {
+                            finishSend("Статус собеседника изменился. Черновик сохранён.");
+                        } else {
+                            log.info("Файл успешно отправлен на сервер");
+                            finishSend("");
+                        }
 
-                }));
+                    }));
+        } catch (IOException e) {
+            log.error("Failed to attach file");
+            finishSend("Ошибка при открытии файла");
+        }
     }
 
     private void sendCheckedMessage(String message) {

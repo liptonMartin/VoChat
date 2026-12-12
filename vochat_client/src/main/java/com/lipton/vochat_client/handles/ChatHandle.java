@@ -12,15 +12,19 @@ import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
 import java.io.File;
+import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 public class ChatHandle {
@@ -29,6 +33,9 @@ public class ChatHandle {
 
     private final Random random = new Random();
     private final int numBits = 512;
+
+    private final int CHUNK_SIZE_BITS = 128;
+    private final int THREAD_COUNT = 8;
 
     public ChatHandle(VoChatClient client, Connection connection) {
         this.client = client;
@@ -187,15 +194,103 @@ public class ChatHandle {
     public CompletableFuture<Void> sendMessage(String token, byte[] encrypted, UUID roomId, long createdAt) {
         try {
             var accumulationHash = createAccumulationHash("message", createdAt, roomId);
-            return client.sendMessage(token, roomId, encrypted, createdAt, accumulationHash);
+            return client.sendTextMessage(token, roomId, encrypted, createdAt, accumulationHash);
         } catch (JsonProcessingException e) {
             return CompletableFuture.failedFuture(e);
         }
     }
 
-    public CompletableFuture<Void> sendFileAsync(String token, File file, UUID roomId, long createdAt) {
-        // TODO: impl
+    public CompletableFuture<Void> sendFileAsync(
+            String token, CryptoContext context, File file, UUID roomId, long createdAt
+    ) throws IOException {
+        var accumulationHash = createAccumulationHash(file.getName(), createdAt, roomId);
+
+        try (
+                var executor = Executors.newFixedThreadPool(THREAD_COUNT);
+                var channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
+        ) {
+            processFileByChunks(token, context, roomId, createdAt, accumulationHash, executor, channel);
+        } catch (ExecutionException | InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+
+
         return CompletableFuture.completedFuture(null);
+    }
+
+    private void processFileByChunks(
+            String token, CryptoContext context, UUID roomId, long createdAt, byte[] accumulationHash, ExecutorService executor, FileChannel channel
+    ) throws ExecutionException, InterruptedException, IOException {
+        var chunkNumberAtomic = new AtomicLong(0);
+        var fileSize = channel.size();
+        var chunkCounts = (long) Math.ceil(fileSize / (double) CHUNK_SIZE_BITS);
+
+        List<Future<?>> futures = new ArrayList<>();
+
+        for (int i = 0; i < THREAD_COUNT; ++i) {
+            var future = executor.submit(() -> {
+                var buffer = ByteBuffer.allocate(CHUNK_SIZE_BITS);
+
+                while (true) {
+                    var chunkNumber = chunkNumberAtomic.getAndAdd(1);
+                    var offset = chunkNumber * CHUNK_SIZE_BITS;
+                    if (offset >= fileSize)
+                        break;
+
+                    buffer.clear();
+                    var endFile = Math.min(fileSize - offset, CHUNK_SIZE_BITS);
+                    buffer.limit((int) endFile);
+
+                    while (buffer.hasRemaining()) {
+                        int read;
+                        try {
+                            read = channel.read(buffer, offset + buffer.position());
+                        } catch (IOException e) {
+                            log.error("Error while reading file {}", e.getMessage());
+                            throw new RuntimeException(e);
+                        }
+                        if (read == -1) {
+                            log.error("Unknown error while reading file");
+                            throw new RuntimeException();
+                        }
+
+                        buffer.flip();
+
+                        processChunk(token, context, roomId, createdAt, buffer, accumulationHash, chunkNumber, chunkCounts);
+                    }
+                }
+            });
+
+            futures.add(future);
+        }
+
+        for (var future : futures) {
+            future.get();
+        }
+    }
+
+    private void processChunk(
+            String token,
+            CryptoContext context,
+            UUID roomId,
+            long createdAt,
+            ByteBuffer buffer,
+            byte[] accumulationHash,
+            long chunkNumber,
+            long chunkCount
+    ) {
+        var bytes = new byte[buffer.remaining()];
+        buffer.get(bytes);
+        context.encryptAsync(bytes).thenCompose(encrypted -> {
+            try {
+                return client.sendFileMessage(
+                        token, roomId, encrypted, createdAt, accumulationHash, chunkNumber, chunkCount
+                );
+            } catch (JsonProcessingException e) {
+                log.error("Failed to serialize payload");
+                throw new RuntimeException(e);
+            }
+        });
     }
 
     public void saveDecryptedMessageLocal(
