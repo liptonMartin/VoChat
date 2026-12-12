@@ -289,24 +289,31 @@ public class ChatController {
         var createdAt = Instant.now().toEpochMilli();
         var sent = new SimpleLongProperty();
         var row = addTransferRow(outgoingFilesPane, outgoingFileRows, file.getName() + " · Подготовка…");
-        chatHandle.sendFileAsync(application.getToken(), cryptoContext, file, roomId, createdAt,
-                (count, total) -> Platform.runLater(() -> {
-                    if (count >= sent.get()) {
-                        sent.set(count);
-                        row.setText(file.getName() + " · " + count + " / " + total);
-                    }
-                })).whenComplete((_, error) -> Platform.runLater(() -> {
-            if (!active) {
-                return;
-            }
-            if (error != null) {
-                log.warn("Failed to send file in room {}", roomId, error);
-                row.setText(row.getText() + " · Ошибка отправки");
-                return;
-            }
-            removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
-            addFileMessage(file.getName(), file.toPath(), application.getUsername(), createdAt);
-        }));
+        chatHandle
+                .sendFileAsync(application.getToken(), cryptoContext, file, roomId, createdAt,
+                        (count, total) -> Platform.runLater(() -> {
+                            if (count >= sent.get()) {
+                                sent.set(count);
+                                row.setText(file.getName() + " · " + count + " / " + total);
+                            }
+                        }))
+                .whenComplete((_, error) ->
+                {
+                    Platform.runLater(() -> {
+                        if (!active) {
+                            return;
+                        }
+                        if (error != null) {
+                            log.warn("Failed to send file in room {}", roomId, error);
+                            row.setText(row.getText() + " · Ошибка отправки");
+                            return;
+                        }
+                        removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
+                        addFileMessage(file.getName(), file.toPath(), application.getUsername(), createdAt);
+                    });
+
+                    chatHandle.saveFileLocal(roomId, file.toPath(), application.getUsername(), createdAt);
+                });
     }
 
     private void sendCheckedMessage(String message) {

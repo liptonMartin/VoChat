@@ -372,6 +372,29 @@ public class ChatHandle {
         }
     }
 
+    public void saveFileLocal(UUID roomId, Path path, String senderUsername, Long createdAt) {
+        var sql = """
+                INSERT INTO messages
+                (room_id, message, sender_username, created_at, is_file)
+                VALUES (?, ?, ?, ?, ?)
+                """;
+
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, roomId);
+            statement.setString(2, path.toString());
+            statement.setString(3, senderUsername);
+            statement.setLong(4, createdAt);
+            statement.setBoolean(5, true);
+
+            statement.execute();
+        } catch (SQLException e) {
+            log.error("Room: {}. Failed to save file local", roomId);
+            throw new RuntimeException(e);
+        }
+
+    }
+
+
     public byte[] processPartnerAcceptRoom(
             UUID roomId, BigInteger powPartnerPow, BigInteger mod
     ) throws SQLException, OperationNotSupportedException {

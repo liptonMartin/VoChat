@@ -29,7 +29,8 @@ public class DbEngine implements AutoCloseable {
                                 room_id UUID NOT NULL,
                                 message TEXT NOT NULL,
                                 sender_username VARCHAR(256) NOT NULL,
-                                created_at INTEGER NOT NULL
+                                created_at INTEGER NOT NULL,
+                                is_file BOOLEAN NOT NULL DEFAULT FALSE
                             )
                             """
             );
