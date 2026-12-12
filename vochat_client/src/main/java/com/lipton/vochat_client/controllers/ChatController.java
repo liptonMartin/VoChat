@@ -486,10 +486,6 @@ public class ChatController {
         var file = downloadPaths.get(id);
         var row = downloadRows.get(id);
         var chunks = downloadChunks.get(id);
-        if (row == null || downloadTotals.get(id) != total || !file.getFileName().toString().equals(filename)
-                || !chunks.add(index)) {
-            return;
-        }
 
         chatHandle.decryptFileChunkAsync(context, file, index, total, payload.message())
                 .whenComplete((_, error) -> Platform.runLater(() -> {
@@ -525,7 +521,7 @@ public class ChatController {
     private Path createUniqueFile(String filename, Path directory) throws IOException {
         var counter = 0;
         while (true) {
-            var uniqueFilename = filename + (counter == 0 ? ("(" + counter + ")") : "");
+            var uniqueFilename = filename + (counter != 0 ? ("(" + counter + ")") : "");
             try {
                 return Files.createFile(directory.resolve(uniqueFilename));
             } catch (FileAlreadyExistsException e) {
