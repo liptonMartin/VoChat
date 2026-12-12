@@ -24,13 +24,7 @@ import javafx.beans.property.SimpleLongProperty;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Hyperlink;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextField;
-import javafx.scene.control.TitledPane;
-import javafx.scene.control.Tooltip;
+import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -567,7 +561,10 @@ public class ChatController {
                 chatInfoLabel.setText("Не удалось открыть папку файла.");
             }
         });
-        addChatRow(new VBox(new Label(convertToPrettyMessage("Файл", username, createdAt)), link));
+        var label = new Label(convertToPrettyMessage("", username, createdAt));
+        label.setGraphic(link);
+        label.setContentDisplay(ContentDisplay.RIGHT);
+        addChatRow(label);
     }
 
     private void addChatRow(Node row) {
