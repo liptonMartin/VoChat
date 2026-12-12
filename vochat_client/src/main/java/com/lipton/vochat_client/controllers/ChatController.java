@@ -19,7 +19,6 @@ import com.lipton.vochat_client.payloads.MessagePayload;
 import com.lipton.vochat_client.payloads.UserOfflinePayload;
 import com.lipton.vochat_client.payloads.UserOnlinePayload;
 import com.lipton.vochat_client.payloads.WsMessage;
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.event.ActionEvent;
@@ -30,7 +29,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
-import javafx.util.Duration;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
@@ -62,7 +60,6 @@ public class ChatController {
     private Rc6Config config;
     private volatile CryptoContext cryptoContext;
     private final PresenceIndicator presence = new PresenceIndicator();
-    private final PauseTransition deliveryTimeout = new PauseTransition(Duration.seconds(10));
 
     private final Map<String, Path> downloadPaths = new HashMap<>();
     private final Map<String, Label> downloadRows = new HashMap<>();
@@ -144,7 +141,6 @@ public class ChatController {
         accountLabel.setText("Вы вошли как @" + application.getUsername());
         presenceRow.getChildren().addFirst(presence);
         refreshPresenceButton.setDisable(true);
-        deliveryTimeout.setOnFinished(_ -> finishSend("Доставка не подтверждена. Черновик сохранён."));
         chatInfoLabel.setText("Загрузка переписки…");
         sendMessageButton.setDisable(true);
         attachFileButton.setDisable(true);
@@ -187,7 +183,6 @@ public class ChatController {
     @FXML
     private void back() {
         active = false;
-        deliveryTimeout.stop();
         application.unsubscribeToWs(roomId.toString());
         application.refreshPage(application.loadHomeView());
     }
@@ -322,7 +317,6 @@ public class ChatController {
         pendingMessage = current;
         updateComposer();
         chatInfoLabel.setText("");
-        deliveryTimeout.playFromStart();
         var token = application.getToken();
         chatHandle
                 .encryptMessageAsync(cryptoContext, message)
@@ -360,7 +354,6 @@ public class ChatController {
     }
 
     private void finishSend(String status) {
-        deliveryTimeout.stop();
         pendingMessage = null;
         chatInfoLabel.setText(status);
         updateComposer();
