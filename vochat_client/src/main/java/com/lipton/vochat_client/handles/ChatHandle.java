@@ -5,7 +5,6 @@ import com.google.common.hash.Hashing;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.crypto.context.CryptoContext;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
-import com.lipton.vochat_client.dto.ChatMessageDto;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.models.ChatMessage;
@@ -185,7 +184,7 @@ public class ChatHandle {
         return context.encryptAsync(bytes);
     }
 
-    public CompletableFuture<ChatMessageDto> sendMessage(String token, byte[] encrypted, UUID roomId, long createdAt) {
+    public CompletableFuture<Void> sendMessage(String token, byte[] encrypted, UUID roomId, long createdAt) {
         try {
             var accumulationHash = createAccumulationHash("message", createdAt, roomId);
             return client.sendMessage(token, roomId, encrypted, createdAt, accumulationHash);
