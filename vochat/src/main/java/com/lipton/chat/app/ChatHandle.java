@@ -3,7 +3,6 @@ package com.lipton.chat.app;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.auth.repository.UserRepository;
 import com.lipton.chat.entities.RoomEntity;
-import com.lipton.chat.models.ChatMessageDto;
 import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.payloads.AcceptRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
@@ -14,7 +13,6 @@ import com.lipton.rabbit.RabbitMqProducer;
 import com.lipton.rabbit.payloads.RabbitMessagePayload;
 import com.lipton.ws.app.ChatWebSocketHandler;
 import com.lipton.ws.models.WsMessage;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -125,7 +123,7 @@ public class ChatHandle {
         return newRooms.stream().map(this::fromRoomEntity).toList();
     }
 
-    public ChatMessageDto publishMessage(
+    public void publishMessage(
             UUID roomId,
             UUID senderId,
             byte[] message,
@@ -151,8 +149,6 @@ public class ChatHandle {
                 chunkCount
         );
         producer.send(roomId, payload);
-
-        return new ChatMessageDto(roomId, message, userEntity.getUsername(), createdAt);
     }
 
     public void sendMessage(
