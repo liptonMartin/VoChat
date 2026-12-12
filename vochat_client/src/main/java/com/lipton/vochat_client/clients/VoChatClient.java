@@ -92,7 +92,7 @@ public class VoChatClient {
         var body = HttpRequest.BodyPublishers.ofString(json);
 
         var request = createPostAuthRequest(jwtToken, url, body);
-        return genericRequest(request, new TypeReference<>() {});
+        return sendRequest(request).thenAccept(_ -> {});
     }
 
     public CompletableFuture<Void> sendFileMessage(
