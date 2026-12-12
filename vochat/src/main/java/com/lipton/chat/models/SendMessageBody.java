@@ -2,5 +2,15 @@ package com.lipton.chat.models;
 
 import jakarta.validation.constraints.NotNull;
 
-public record SendMessageBody(@NotNull byte[] message, long createdAt) {
+public record SendMessageBody(
+        @NotNull byte[] message,
+        @NotNull long createdAt,
+        @NotNull byte[] accumulationHash,
+        @NotNull boolean isFile,
+        @NotNull int currentChunk,
+        @NotNull int chunkCount
+) {
+    public SendMessageBody(byte[] message, long createdAt, byte[] accumulationHash) {
+        this(message, createdAt, accumulationHash, false, 1, 1);
+    }
 }

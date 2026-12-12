@@ -79,7 +79,16 @@ public class ChatController {
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
 
-        var chatMessage = chatHandle.publishMessage(roomId, UUID.fromString(userId), body.message(), body.createdAt());
+        var chatMessage = chatHandle.publishMessage(
+                roomId,
+                UUID.fromString(userId),
+                body.message(),
+                body.createdAt(),
+                body.accumulationHash(),
+                body.isFile(),
+                body.currentChunk(),
+                body.chunkCount()
+        );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(chatMessage);
     }

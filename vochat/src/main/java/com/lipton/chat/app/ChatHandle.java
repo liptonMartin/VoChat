@@ -14,6 +14,7 @@ import com.lipton.rabbit.RabbitMqProducer;
 import com.lipton.rabbit.payloads.RabbitMessagePayload;
 import com.lipton.ws.app.ChatWebSocketHandler;
 import com.lipton.ws.models.WsMessage;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -124,19 +125,46 @@ public class ChatHandle {
         return newRooms.stream().map(this::fromRoomEntity).toList();
     }
 
-    public ChatMessageDto publishMessage(UUID roomId, UUID senderId, byte[] message, long createdAt) {
+    public ChatMessageDto publishMessage(
+            UUID roomId,
+            UUID senderId,
+            byte[] message,
+            long createdAt,
+            byte[] accumulationHash,
+            boolean isFile,
+            int currentChunk,
+            int chunkCount
+    ) {
         var userEntity = userRepository
                 .findById(senderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sender not found"));
 
-        var payload = new RabbitMessagePayload(message, senderId, userEntity.getUsername(), createdAt);
+        var payload = new RabbitMessagePayload(
+                roomId,
+                message,
+                senderId,
+                userEntity.getUsername(),
+                createdAt,
+                accumulationHash,
+                isFile,
+                currentChunk,
+                chunkCount
+        );
         producer.send(roomId, payload);
 
         return new ChatMessageDto(roomId, message, userEntity.getUsername(), createdAt);
     }
 
     public void sendMessage(
-            UUID roomId, UUID senderId, String senderUsername, byte[] message, long createdAt
+            UUID roomId,
+            UUID senderId,
+            String senderUsername,
+            byte[] message,
+            long createdAt,
+            byte[] accumulationHash,
+            boolean isFile,
+            int currentChunk,
+            int chunkCount
     ) throws IOException {
         log.info("Sending message to room {}", roomId);
 
@@ -150,7 +178,17 @@ public class ChatHandle {
         var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
         log.info("Participants of chat status: is {} online: {}, is {} online: {}", creatorId, isOnlineCreator, partnerId, isOnlinePartner);
         if (isOnlineCreator && isOnlinePartner) {
-            var payload = new MessagePayload(senderId, senderUsername, message, createdAt);
+            var payload = new MessagePayload(
+                    roomId,
+                    senderId,
+                    senderUsername,
+                    message,
+                    createdAt,
+                    accumulationHash,
+                    isFile,
+                    currentChunk,
+                    chunkCount
+            );
             var wsMessage = new WsMessage(payload);
             wsChatHandler.sendMessage(creatorId, wsMessage);
             wsChatHandler.sendMessage(partnerId, wsMessage);

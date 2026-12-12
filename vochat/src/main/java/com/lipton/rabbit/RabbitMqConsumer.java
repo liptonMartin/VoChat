@@ -23,16 +23,33 @@ public class RabbitMqConsumer {
     public void consume(
             RabbitPayload payload,
 
-            @Header(AmqpHeaders.RECEIVED_ROUTING_KEY) UUID roomId,
             @Header(AmqpHeaders.CONSUMER_QUEUE) String queue
     ) throws IOException {
         if (payload instanceof RabbitMessagePayload(
-                byte[] message, UUID senderId, String senderUsername, long createdAt
+                UUID roomId,
+                byte[] message,
+                UUID senderId,
+                String senderUsername,
+                long createdAt,
+                byte[] accumulationHash,
+                boolean isFile,
+                int currentChunk,
+                int chunkCount
         )) {
 
             log.info("[{}] Handle roomID: {}, senderId: {}", queue, roomId, senderId);
 
-            chatHandle.sendMessage(roomId, senderId, senderUsername, message, createdAt);
+            chatHandle.sendMessage(
+                    roomId,
+                    senderId,
+                    senderUsername,
+                    message,
+                    createdAt,
+                    accumulationHash,
+                    isFile,
+                    currentChunk,
+                    chunkCount
+            );
 
             return;
         }
