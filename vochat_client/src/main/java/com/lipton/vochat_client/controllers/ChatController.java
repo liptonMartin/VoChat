@@ -491,34 +491,28 @@ public class ChatController {
 
         chatHandle.decryptFileChunkAsync(context, file, index, total, payload.message())
                 .whenComplete((_, error) -> {
-                    Platform.runLater(() -> {
-                        int written = downloadWritten.get(id);
-                        if (error != null) {
-                            chunks.remove(index);
-                            row.setText(filename + " · " + written + " / " + total + " · Ошибка загрузки");
-                            log.warn("Failed to receive file chunk in room {}", roomId, error);
-                            return;
-                        }
-                        written++;
-                        if (written == total) {
-                            downloadRows.remove(id);
-                            downloadTotals.remove(id);
-                            downloadWritten.remove(id);
-                            downloadChunks.remove(id);
-                            removeTransferRow(incomingFilesPane, incomingFileRows, row);
-                            if (active) {
-                                addFileMessage(file, payload.senderUsername(), payload.createdAt());
-                            }
-
-                        } else {
-                            downloadWritten.put(id, written);
-                            row.setText(filename + " · " + written + " / " + total);
-                        }
-                    });
-
-                    int written = downloadWritten.get(id);
+                    var written = downloadWritten.get(id);
+                    if (error != null) {
+                        chunks.remove(index);
+                        var label = filename + " · " + written + " / " + total + " · Ошибка загрузки";
+                        Platform.runLater(() -> row.setText(label));
+                        log.warn("Failed to receive file chunk in room {}", roomId, error);
+                        return;
+                    }
+                    written++;
                     if (written == total) {
+                        downloadRows.remove(id);
+                        downloadTotals.remove(id);
+                        downloadWritten.remove(id);
+                        downloadChunks.remove(id);
+                        removeTransferRow(incomingFilesPane, incomingFileRows, row);
+                        if (active)
+                            Platform.runLater(() -> addFileMessage(file, payload.senderUsername(), payload.createdAt()));
                         chatHandle.saveFileLocal(roomId, file, payload.senderUsername(), payload.createdAt());
+                    } else {
+                        downloadWritten.put(id, written);
+                        var label = filename + " · " + written + " / " + total;
+                        Platform.runLater(() -> row.setText(label));
                     }
                 });
     }
