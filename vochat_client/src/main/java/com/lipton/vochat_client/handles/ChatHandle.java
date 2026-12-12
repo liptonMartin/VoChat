@@ -253,11 +253,11 @@ public class ChatHandle {
                             log.error("Unknown error while reading file");
                             throw new RuntimeException();
                         }
-
-                        buffer.flip();
-
-                        processChunk(token, context, roomId, createdAt, buffer, accumulationHash, chunkNumber, chunkCounts);
                     }
+
+                    buffer.flip();
+
+                    processChunk(token, context, roomId, createdAt, buffer, accumulationHash, chunkNumber, chunkCounts).join();
                 }
             });
 
@@ -269,7 +269,7 @@ public class ChatHandle {
         }
     }
 
-    private void processChunk(
+    private CompletableFuture<Void> processChunk(
             String token,
             CryptoContext context,
             UUID roomId,
@@ -281,7 +281,7 @@ public class ChatHandle {
     ) {
         var bytes = new byte[buffer.remaining()];
         buffer.get(bytes);
-        context.encryptAsync(bytes).thenCompose(encrypted -> {
+        return context.encryptAsync(bytes).thenCompose(encrypted -> {
             try {
                 return client.sendFileMessage(
                         token, roomId, encrypted, createdAt, accumulationHash, chunkNumber, chunkCount
