@@ -2,6 +2,7 @@ package com.lipton.vochat_client.bodies;
 
 public record SendMessageBody(
         byte[] message,
+        String filename,
         long createdAt,
         byte[] accumulationHash,
         boolean isFile,
@@ -9,6 +10,6 @@ public record SendMessageBody(
         long chunkCount
 ) {
     public SendMessageBody(byte[] message, long createdAt, byte[] accumulationHash) {
-        this(message, createdAt, accumulationHash, false, 1, 1);
+        this(message, "", createdAt, accumulationHash, false, 1, 1);
     }
 }

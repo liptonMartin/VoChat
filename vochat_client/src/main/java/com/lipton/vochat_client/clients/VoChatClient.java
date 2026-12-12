@@ -99,6 +99,7 @@ public class VoChatClient {
             String jwtToken,
             UUID roomId,
             byte[] message,
+            String filename,
             long createdAt,
             byte[] accumulationHash,
             long currentChunk,
@@ -106,7 +107,7 @@ public class VoChatClient {
     ) throws JsonProcessingException {
         var url = this.url + "/chat/send?roomId=" + roomId.toString();
 
-        var rawBody = new SendMessageBody(message, createdAt, accumulationHash, true, currentChunk, chunkCount);
+        var rawBody = new SendMessageBody(message, filename, createdAt, accumulationHash, true, currentChunk, chunkCount);
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 

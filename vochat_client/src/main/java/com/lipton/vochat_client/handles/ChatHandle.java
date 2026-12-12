@@ -269,7 +269,17 @@ public class ChatHandle {
 
                     buffer.flip();
 
-                    var futureEncrypt = processChunk(token, context, roomId, createdAt, buffer, accumulationHash, chunkNumber, chunkCounts);
+                    var futureEncrypt = processChunk(
+                            token,
+                            context,
+                            roomId,
+                            createdAt,
+                            buffer,
+                            channel.toString(),
+                            accumulationHash,
+                            chunkNumber,
+                            chunkCounts
+                    );
                     futuresEncryption.add(futureEncrypt);
                 }
             });
@@ -292,6 +302,7 @@ public class ChatHandle {
             UUID roomId,
             long createdAt,
             ByteBuffer buffer,
+            String filename,
             byte[] accumulationHash,
             long chunkNumber,
             long chunkCount
@@ -301,7 +312,7 @@ public class ChatHandle {
         return context.encryptAsync(bytes).thenCompose(encrypted -> {
             try {
                 return client.sendFileMessage(
-                        token, roomId, encrypted, createdAt, accumulationHash, chunkNumber, chunkCount
+                        token, roomId, encrypted, filename, createdAt, accumulationHash, chunkNumber, chunkCount
                 );
             } catch (JsonProcessingException e) {
                 log.error("Failed to serialize payload");
