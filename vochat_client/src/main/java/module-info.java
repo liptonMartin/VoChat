@@ -1,6 +1,7 @@
 module com.lipton.vochat_client {
     requires javafx.controls;
     requires javafx.fxml;
+    requires java.desktop;
     requires java.net.http;
     requires com.fasterxml.jackson.databind;
     requires static lombok;

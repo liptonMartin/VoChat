@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 
 @Slf4j
 public class ChatHandle {
@@ -35,7 +36,7 @@ public class ChatHandle {
     private final Random random = new Random();
     private final int numBits = 512;
 
-    private final int CHUNK_SIZE_BITS = 128;
+    private final int CHUNK_SIZE_BYTES = 128;
     private final int THREAD_COUNT = 8;
 
     public ChatHandle(VoChatClient client, Connection connection) {
@@ -202,12 +203,12 @@ public class ChatHandle {
     }
 
     public CompletableFuture<Void> sendFileAsync(
-            String token, CryptoContext context, File file, UUID roomId, long createdAt
-    ) throws IOException {
+            String token, CryptoContext context, File file, UUID roomId, long createdAt,
+            BiConsumer<Long, Long> progress
+    ) {
         var accumulationHash = createAccumulationHash(file.getName(), createdAt, roomId);
-
-
-        return CompletableFuture.runAsync(() -> safeProcessFileByChunks(token, context, file, roomId, createdAt, accumulationHash));
+        return CompletableFuture.runAsync(() ->
+                safeProcessFileByChunks(token, context, file, roomId, createdAt, accumulationHash, progress));
     }
 
     private void safeProcessFileByChunks(
@@ -216,41 +217,48 @@ public class ChatHandle {
             File file,
             UUID roomId,
             long createdAt,
-            byte[] accumulationHash
+            byte[] accumulationHash,
+            BiConsumer<Long, Long> progress
     ) {
         try (
                 var executor = Executors.newFixedThreadPool(THREAD_COUNT);
                 var channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
         ) {
-            processFileByChunks(token, context, roomId, createdAt, accumulationHash, executor, channel);
-        } catch (ExecutionException | InterruptedException | IOException e) {
+            processFileByChunks(token, context, roomId, createdAt, accumulationHash, file.getName(), executor, channel, progress);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new CompletionException(e);
+        } catch (ExecutionException | IOException e) {
             log.error("failed to encrypt and send file: {}", e.getMessage());
             throw new RuntimeException(e);
         }
     }
 
     private void processFileByChunks(
-            String token, CryptoContext context, UUID roomId, long createdAt, byte[] accumulationHash, ExecutorService executor, FileChannel channel
+            String token, CryptoContext context, UUID roomId, long createdAt, byte[] accumulationHash,
+            String filename, ExecutorService executor, FileChannel channel, BiConsumer<Long, Long> progress
     ) throws ExecutionException, InterruptedException, IOException {
         var chunkNumberAtomic = new AtomicLong(0);
         var fileSize = channel.size();
-        var chunkCounts = (long) Math.ceil(fileSize / (double) CHUNK_SIZE_BITS);
+        var chunkCount = (long) Math.ceil(fileSize / (double) CHUNK_SIZE_BYTES);
+        var sentChunks = new AtomicLong();
+        progress.accept(0L, chunkCount);
 
-        List<Future<?>> futures = new ArrayList<>();
-        Queue<Future<Void>> futuresEncryption = new ConcurrentLinkedQueue<>();
+        List<CompletableFuture<Void>> readers = new ArrayList<>();
+        Queue<CompletableFuture<Void>> futuresEncryption = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < THREAD_COUNT; ++i) {
-            var future = executor.submit(() -> {
-                var buffer = ByteBuffer.allocate(CHUNK_SIZE_BITS);
+            var reader = CompletableFuture.runAsync(() -> {
+                var buffer = ByteBuffer.allocate(CHUNK_SIZE_BYTES);
 
                 while (true) {
                     var chunkNumber = chunkNumberAtomic.getAndAdd(1);
-                    var offset = chunkNumber * CHUNK_SIZE_BITS;
-                    if (offset >= fileSize)
+                    if (chunkNumber >= chunkCount)
                         break;
+                    var offset = chunkNumber * CHUNK_SIZE_BYTES;
 
                     buffer.clear();
-                    var endFile = Math.min(fileSize - offset, CHUNK_SIZE_BITS);
+                    var endFile = Math.min(fileSize - offset, CHUNK_SIZE_BYTES);
                     buffer.limit((int) endFile);
 
                     while (buffer.hasRemaining()) {
@@ -275,25 +283,23 @@ public class ChatHandle {
                             roomId,
                             createdAt,
                             buffer,
-                            channel.toString(),
+                            filename,
                             accumulationHash,
                             chunkNumber,
-                            chunkCounts
-                    );
+                            chunkCount
+                    ).thenRun(() -> progress.accept(sentChunks.incrementAndGet(), chunkCount));
                     futuresEncryption.add(futureEncrypt);
                 }
-            });
+            }, executor);
 
-            futures.add(future);
+            readers.add(reader);
         }
 
-        for (var future : futures) {
-            future.get();
-        }
-
-        for (var future : futuresEncryption) {
-            future.get();
-        }
+        var reading = CompletableFuture.allOf(readers.toArray(CompletableFuture<?>[]::new));
+        var sending = reading.handle((_, error) ->
+                        CompletableFuture.allOf(futuresEncryption.toArray(CompletableFuture<?>[]::new)))
+                .thenCompose(result -> result);
+        CompletableFuture.allOf(reading, sending).get();
     }
 
     private CompletableFuture<Void> processChunk(
@@ -322,11 +328,16 @@ public class ChatHandle {
     }
 
     public CompletableFuture<Void> decryptFileChunkAsync(
-            CryptoContext context, Path filePath, long chunkNumber, byte[] cipherText
+            CryptoContext context, Path filePath, int chunkNumber, int chunkCount, byte[] cipherText
     ) {
         return context.decryptAsync(cipherText).thenAccept(decrypted -> {
+            boolean last = chunkNumber == chunkCount - 1;
+            if (decrypted.length > CHUNK_SIZE_BYTES || (!last && decrypted.length != CHUNK_SIZE_BYTES)
+                    || (decrypted.length == 0 && chunkCount != 1)) {
+                throw new IllegalArgumentException("Invalid decrypted file chunk size");
+            }
             try (var channel = FileChannel.open(filePath, StandardOpenOption.WRITE)) {
-                var offset = chunkNumber * CHUNK_SIZE_BITS;
+                var offset = (long) chunkNumber * CHUNK_SIZE_BYTES;
                 var buffer = ByteBuffer.wrap(decrypted);
 
                 while (buffer.hasRemaining()) {

@@ -17,8 +17,22 @@
         </VBox>
     </HBox>
     <Label fx:id="chatInfoLabel" wrapText="true"/>
-    <TextArea fx:id="chatArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS"
-              accessibleText="Переписка" promptText="Сообщений пока нет"/>
+    <TitledPane fx:id="incomingFilesPane" text="Загрузка файлов" visible="false">
+        <ScrollPane fitToWidth="true" prefViewportHeight="64">
+            <VBox fx:id="incomingFileRows" spacing="4"/>
+        </ScrollPane>
+    </TitledPane>
+    <TitledPane fx:id="outgoingFilesPane" text="Отправка файлов" visible="false">
+        <ScrollPane fitToWidth="true" prefViewportHeight="64">
+            <VBox fx:id="outgoingFileRows" spacing="4"/>
+        </ScrollPane>
+    </TitledPane>
+    <ScrollPane fx:id="chatScroll" fitToWidth="true" VBox.vgrow="ALWAYS" accessibleText="Переписка">
+        <VBox fx:id="chatMessages" spacing="8">
+            <padding><Insets top="8" right="8" bottom="8" left="8"/></padding>
+            <Label fx:id="emptyChatLabel" text="Сообщений пока нет"/>
+        </VBox>
+    </ScrollPane>
     <HBox spacing="10">
         <TextField fx:id="messageField" promptText="Напишите сообщение" onAction="#sendMessage" HBox.hgrow="ALWAYS"/>
         <Button fx:id="attachFileButton" text="Прикрепить файл"/>
