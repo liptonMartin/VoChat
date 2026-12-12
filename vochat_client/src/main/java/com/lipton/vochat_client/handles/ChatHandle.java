@@ -205,17 +205,27 @@ public class ChatHandle {
     ) throws IOException {
         var accumulationHash = createAccumulationHash(file.getName(), createdAt, roomId);
 
+
+        return CompletableFuture.runAsync(() -> safeProcessFileByChunks(token, context, file, roomId, createdAt, accumulationHash));
+    }
+
+    private void safeProcessFileByChunks(
+            String token,
+            CryptoContext context,
+            File file,
+            UUID roomId,
+            long createdAt,
+            byte[] accumulationHash
+    ) {
         try (
                 var executor = Executors.newFixedThreadPool(THREAD_COUNT);
                 var channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
         ) {
             processFileByChunks(token, context, roomId, createdAt, accumulationHash, executor, channel);
-        } catch (ExecutionException | InterruptedException e) {
+        } catch (ExecutionException | InterruptedException | IOException e) {
+            log.error("failed to encrypt and send file: {}", e.getMessage());
             throw new RuntimeException(e);
         }
-
-
-        return CompletableFuture.completedFuture(null);
     }
 
     private void processFileByChunks(
@@ -226,6 +236,7 @@ public class ChatHandle {
         var chunkCounts = (long) Math.ceil(fileSize / (double) CHUNK_SIZE_BITS);
 
         List<Future<?>> futures = new ArrayList<>();
+        Queue<Future<Void>> futuresEncryption = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < THREAD_COUNT; ++i) {
             var future = executor.submit(() -> {
@@ -257,7 +268,8 @@ public class ChatHandle {
 
                     buffer.flip();
 
-                    processChunk(token, context, roomId, createdAt, buffer, accumulationHash, chunkNumber, chunkCounts).join();
+                    var futureEncrypt = processChunk(token, context, roomId, createdAt, buffer, accumulationHash, chunkNumber, chunkCounts);
+                    futuresEncryption.add(futureEncrypt);
                 }
             });
 
@@ -265,6 +277,10 @@ public class ChatHandle {
         }
 
         for (var future : futures) {
+            future.get();
+        }
+
+        for (var future : futuresEncryption) {
             future.get();
         }
     }
