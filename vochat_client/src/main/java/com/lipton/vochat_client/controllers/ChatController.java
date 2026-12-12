@@ -302,17 +302,17 @@ public class ChatController {
                         row.setText(file.getName() + " · " + count + " / " + total);
                     }
                 })).whenComplete((_, error) -> Platform.runLater(() -> {
-                    if (!active) {
-                        return;
-                    }
-                    if (error != null) {
-                        log.warn("Failed to send file in room {}", roomId, error);
-                        row.setText(row.getText() + " · Ошибка отправки");
-                        return;
-                    }
-                    removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
-                    addFileMessage(file.getName(), file.toPath(), application.getUsername(), createdAt);
-                }));
+            if (!active) {
+                return;
+            }
+            if (error != null) {
+                log.warn("Failed to send file in room {}", roomId, error);
+                row.setText(row.getText() + " · Ошибка отправки");
+                return;
+            }
+            removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
+            addFileMessage(file.getName(), file.toPath(), application.getUsername(), createdAt);
+        }));
     }
 
     private void sendCheckedMessage(String message) {
@@ -516,11 +516,18 @@ public class ChatController {
 
     private Path createDownloadFile(String filename) throws IOException {
         var directory = Files.createDirectories(Path.of(System.getProperty("user.home"), "Downloads", "VoChat"));
-        try {
-            return Files.createFile(directory.resolve(filename));
-        } catch (FileAlreadyExistsException e) {
-            var folder = Files.createDirectory(directory.resolve(UUID.randomUUID().toString()));
-            return Files.createFile(folder.resolve(filename));
+        return createUniqueFile(filename, directory);
+    }
+
+    private Path createUniqueFile(String filename, Path directory) throws IOException {
+        var counter = 0;
+        while (true) {
+            var uniqueFilename = filename + (counter == 0 ? ("(" + counter + ")") : "");
+            try {
+                return Files.createFile(directory.resolve(uniqueFilename));
+            } catch (FileAlreadyExistsException e) {
+                ++counter;
+            }
         }
     }
 
