@@ -376,59 +376,68 @@ public class ChatController {
             }
             try {
                 var wsMessage = mapper.readValue(message, WsMessage.class);
-                if (wsMessage.payload() instanceof MessagePayload payload) {
-                    var chatMessageDto = payload.toChatMessageDto(roomId); // FIXME: room_id должен передаваться, иначе непонятно в какой именно чат было отправлено сообщение
-
-                    var cipherText = chatMessageDto.message();
-                    boolean ownMessage = Objects.equals(payload.senderId(), application.getUserId());
-                    if (ownMessage) {
-                        Platform.runLater(() -> confirmDelivery(payload.createdAt()));
-                    }
-                    var direction = ownMessage ? "outgoing" : "incoming";
-                    var context = cryptoContext;
-                    log.info("ws[{}]: received {} MESSAGE, createdAt={}, cryptoReady={}",
-                            roomId, direction, payload.createdAt(), context != null);
-                    if (context == null) {
-                        log.warn("ws[{}]: cannot decrypt MESSAGE before key exchange", roomId);
-                        return;
-                    }
-
-                    context.decryptAsync(cipherText).whenComplete((decryptedBytes, error) -> {
-                        if (error != null) {
-                            log.error("ws[{}]: failed to decrypt {} MESSAGE, createdAt={}",
-                                    roomId, direction, payload.createdAt(), error);
-                        } else {
-                            log.info("ws[{}]: decrypted {} MESSAGE, createdAt={}",
-                                    roomId, direction, payload.createdAt());
-                        }
-                    }).thenAccept(decryptedBytes -> {
-                        var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
-                        chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
-
-                        Platform.runLater(() -> {
-                            var messages = chatArea.getText();
-                            var newMessage = convertToPrettyMessage(decryptedMessage, chatMessageDto.senderUsername(), chatMessageDto.createdAt());
-                            var newPrettyMessage = (messages.isEmpty() ? "" : "\n") + newMessage;
-                            chatArea.appendText(newPrettyMessage);
-                            log.info("ws[{}]: displayed {} MESSAGE, createdAt={}",
-                                    roomId, direction, payload.createdAt());
-                        });
-                    });
-                } else if (wsMessage.payload() instanceof AcceptRoomPayload(
-                        UUID id, String powPartnerNumber, String mod
-                )) {
-                    processAcceptRoomPayload(id, powPartnerNumber, mod);
-                } else if (wsMessage.payload() instanceof UserOfflinePayload payload) {
-                    onPeerPresence(payload.userId(), false);
-                } else if (wsMessage.payload() instanceof UserOnlinePayload payload) {
-                    onPeerPresence(payload.userId(), true);
-                } else {
-                    log.info("ws[{}]: skip handle {}", roomId, wsMessage.payload().getClass());
+                switch (wsMessage.payload()) {
+                    case MessagePayload payload -> processMessage(payload);
+                    case AcceptRoomPayload(UUID id, String powPartnerNumber, String mod) ->
+                            processAcceptRoomPayload(id, powPartnerNumber, mod);
+                    case UserOfflinePayload payload -> onPeerPresence(payload.userId(), false);
+                    case UserOnlinePayload payload -> onPeerPresence(payload.userId(), true);
+                    default -> log.info("ws[{}]: skip handle {}", roomId, wsMessage.payload().getClass());
                 }
             } catch (JsonProcessingException e) {
                 log.error("Failed to parse server ws response: {}", e.getMessage());
                 Platform.runLater(() -> chatInfoLabel.setText("Internal server error: " + e.getMessage()));
             }
+        });
+    }
+
+    private void processMessage(MessagePayload payload) {
+        if (payload.isFile()) {
+            processFileMessage(payload);
+            return;
+        }
+        processTextMessage(payload);
+    }
+
+    private void processFileMessage(MessagePayload payload) {
+
+    }
+
+    private void processTextMessage(MessagePayload payload) {
+        var cipherText = payload.message();
+        boolean ownMessage = Objects.equals(payload.senderId(), application.getUserId());
+        if (ownMessage) {
+            Platform.runLater(() -> confirmDelivery(payload.createdAt()));
+        }
+        var direction = ownMessage ? "outgoing" : "incoming";
+        var context = cryptoContext;
+        log.info("ws[{}]: received {} MESSAGE, createdAt={}, cryptoReady={}",
+                roomId, direction, payload.createdAt(), context != null);
+        if (context == null) {
+            log.warn("ws[{}]: cannot decrypt MESSAGE before key exchange", roomId);
+            return;
+        }
+
+        context.decryptAsync(cipherText).whenComplete((decryptedBytes, error) -> {
+            if (error != null) {
+                log.error("ws[{}]: failed to decrypt {} MESSAGE, createdAt={}",
+                        roomId, direction, payload.createdAt(), error);
+            } else {
+                log.info("ws[{}]: decrypted {} MESSAGE, createdAt={}",
+                        roomId, direction, payload.createdAt());
+            }
+        }).thenAccept(decryptedBytes -> {
+            var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
+            chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, payload.senderUsername(), payload.createdAt());
+
+            Platform.runLater(() -> {
+                var messages = chatArea.getText();
+                var newMessage = convertToPrettyMessage(decryptedMessage, payload.senderUsername(), payload.createdAt());
+                var newPrettyMessage = (messages.isEmpty() ? "" : "\n") + newMessage;
+                chatArea.appendText(newPrettyMessage);
+                log.info("ws[{}]: displayed {} MESSAGE, createdAt={}",
+                        roomId, direction, payload.createdAt());
+            });
         });
     }
 
