@@ -483,12 +483,14 @@ public class ChatController {
         var chunks = downloadChunks.get(id);
 
         chatHandle.decryptFileChunkAsync(context, file, index, total, payload.message())
-                .whenComplete((_, error) -> {
+                .whenComplete((_, error) -> Platform.runLater(() -> {
                     var written = downloadWritten.get(id);
+                    if (written == null) {
+                        return;
+                    }
                     if (error != null) {
                         chunks.remove(index);
-                        var label = filename + " · " + written + " / " + total + " · Ошибка загрузки";
-                        Platform.runLater(() -> row.setText(label));
+                        row.setText(filename + " · " + written + " / " + total + " · Ошибка загрузки");
                         log.warn("Failed to receive file chunk in room {}", roomId, error);
                         return;
                     }
@@ -499,15 +501,16 @@ public class ChatController {
                         downloadWritten.remove(id);
                         downloadChunks.remove(id);
                         removeTransferRow(incomingFilesPane, incomingFileRows, row);
-                        if (active)
-                            Platform.runLater(() -> addFileMessage(file, payload.senderUsername(), payload.createdAt()));
-                        chatHandle.saveFileLocal(roomId, file, payload.senderUsername(), payload.createdAt());
+                        if (active) {
+                            addFileMessage(file, payload.senderUsername(), payload.createdAt());
+                        }
+                        CompletableFuture.runAsync(() ->
+                                chatHandle.saveFileLocal(roomId, file, payload.senderUsername(), payload.createdAt()));
                     } else {
                         downloadWritten.put(id, written);
-                        var label = filename + " · " + written + " / " + total;
-                        Platform.runLater(() -> row.setText(label));
+                        row.setText(filename + " · " + written + " / " + total);
                     }
-                });
+                }));
     }
 
     private Path createDownloadFile(String filename) throws IOException {
