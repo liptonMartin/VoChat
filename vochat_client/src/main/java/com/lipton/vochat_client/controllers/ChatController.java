@@ -467,14 +467,17 @@ public class ChatController {
         }
 
         if (!downloadPaths.containsKey(id)) {
+            String newFilename;
             try {
-                downloadPaths.put(id, createDownloadFile(filename));
+                var path = createDownloadFile(filename);
+                newFilename = path.toFile().getName();
+                downloadPaths.put(id, path);
             } catch (IOException | IllegalArgumentException e) {
                 log.warn("Failed to create download in room {}", roomId, e);
                 chatInfoLabel.setText("Не удалось создать файл для загрузки.");
                 return;
             }
-            downloadRows.put(id, addTransferRow(incomingFilesPane, incomingFileRows, filename + " · 0 / " + total));
+            downloadRows.put(id, addTransferRow(incomingFilesPane, incomingFileRows, newFilename + " · 0 / " + total));
             downloadTotals.put(id, total);
             downloadWritten.put(id, 0);
             downloadChunks.put(id, new HashSet<>());
