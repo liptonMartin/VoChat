@@ -39,10 +39,15 @@ import java.io.File;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -55,6 +60,8 @@ public class ChatController {
     private volatile CryptoContext cryptoContext;
     private final PresenceIndicator presence = new PresenceIndicator();
     private final PauseTransition deliveryTimeout = new PauseTransition(Duration.seconds(10));
+
+    private Map<byte[], Long> loadingFiles = new HashMap<>();
 
     private final Application application;
     private final VoChatClient client;
@@ -407,7 +414,32 @@ public class ChatController {
     }
 
     private void processFileMessage(MessagePayload payload) {
+        var accumulationHash = payload.accumulationHash();
+        var userHome = System.getProperty("user.home");
+        var filePath = Paths.get(userHome, "Downloads", payload.filename());
 
+        var alreadyLoaded = loadingFiles.get(accumulationHash);
+        if (alreadyLoaded == null) {
+            safeCreateFile(filePath);
+            loadingFiles.put(accumulationHash, (long) 1);
+        }
+
+        chatHandle
+                .decryptFileChunkAsync(cryptoContext, filePath, payload.currentChunk(), payload.message())
+                .whenComplete((_, error) ->
+                        Platform.runLater(() -> {
+                            return;
+                        })
+                );
+    }
+
+    private void safeCreateFile(Path path) {
+        try {
+            Files.createFile(path);
+        } catch (IOException e) {
+            log.error("Failed to create file...");
+            throw new RuntimeException(e);
+        }
     }
 
     private void processTextMessage(MessagePayload payload) {

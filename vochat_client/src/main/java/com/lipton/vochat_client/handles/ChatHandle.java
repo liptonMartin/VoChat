@@ -17,6 +17,7 @@ import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -304,6 +305,24 @@ public class ChatHandle {
                 );
             } catch (JsonProcessingException e) {
                 log.error("Failed to serialize payload");
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    public CompletableFuture<Void> decryptFileChunkAsync(
+            CryptoContext context, Path filePath, long chunkNumber, byte[] cipherText
+    ) {
+        return context.decryptAsync(cipherText).thenAccept(decrypted -> {
+            try (var channel = FileChannel.open(filePath, StandardOpenOption.WRITE)) {
+                var offset = chunkNumber * CHUNK_SIZE_BITS;
+                var buffer = ByteBuffer.wrap(decrypted);
+
+                while (buffer.hasRemaining()) {
+                    offset += channel.write(buffer, offset);
+                }
+            } catch (IOException e) {
+                log.error("Failed to open file: {}", e.getMessage());
                 throw new RuntimeException(e);
             }
         });
