@@ -11,6 +11,7 @@ import com.lipton.vochat_client.models.ChatMessage;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
+import java.io.File;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -189,6 +190,11 @@ public class ChatHandle {
         } catch (JsonProcessingException e) {
             return CompletableFuture.failedFuture(e);
         }
+    }
+
+    public CompletableFuture<Void> sendFileAsync(String token, File file, UUID roomId, long createdAt) {
+        // TODO: impl
+        return CompletableFuture.completedFuture(null);
     }
 
     public void saveDecryptedMessageLocal(

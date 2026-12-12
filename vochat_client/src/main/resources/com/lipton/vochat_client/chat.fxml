@@ -21,6 +21,7 @@
               accessibleText="Переписка" promptText="Сообщений пока нет"/>
     <HBox spacing="10">
         <TextField fx:id="messageField" promptText="Напишите сообщение" onAction="#sendMessage" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="attachFileButton" text="Прикрепить файл"/>
         <Button fx:id="sendMessageButton" text="Отправить"/>
     </HBox>
 </VBox>

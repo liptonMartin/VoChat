@@ -21,16 +21,20 @@ import com.lipton.vochat_client.payloads.UserOnlinePayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.stage.FileChooser;
 import javafx.util.Duration;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.naming.OperationNotSupportedException;
+import java.io.File;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -97,6 +101,9 @@ public class ChatController {
     private Button sendMessageButton;
 
     @FXML
+    private Button attachFileButton;
+
+    @FXML
     private void initialize() {
         chatLabel.setText(peerUsername == null ? "Чат " + roomId.toString().substring(0, 8)
                 : "Чат с @" + peerUsername);
@@ -106,6 +113,7 @@ public class ChatController {
         deliveryTimeout.setOnFinished(_ -> finishSend("Доставка не подтверждена. Черновик сохранён."));
         chatInfoLabel.setText("Загрузка переписки…");
         sendMessageButton.setDisable(true);
+        attachFileButton.setDisable(true);
         messageField.setDisable(true);
 
         processOpenChat()
@@ -136,6 +144,7 @@ public class ChatController {
                 });
 
         sendMessageButton.setOnAction(_ -> sendMessage());
+        attachFileButton.setOnAction(this::attachFile);
     }
 
     @FXML
@@ -147,8 +156,9 @@ public class ChatController {
     }
 
     private void updateComposer() {
-        boolean ready = cryptoContext != null;
-        sendMessageButton.setDisable(!ready || !Boolean.TRUE.equals(peerOnline) || checkingPresence || pendingMessage != null);
+        boolean ready = cryptoContext != null || !Boolean.TRUE.equals(peerOnline) || checkingPresence || pendingMessage != null;
+        sendMessageButton.setDisable(!ready);
+        attachFileButton.setDisable(!ready);
         messageField.setDisable(!ready);
     }
 
@@ -224,6 +234,38 @@ public class ChatController {
             return;
 
         checkPresence(() -> sendCheckedMessage(message));
+    }
+
+    @FXML
+    private void attachFile(ActionEvent event) {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Выберите файл");
+
+        Node source = (Node) event.getSource();
+
+        File file = fileChooser.showOpenDialog(source.getScene().getWindow());
+        log.info("User chose the file {}", file.getAbsoluteFile());
+
+
+        var createdAt = Instant.now().toEpochMilli();
+        var token = application.getToken();
+        pendingMessage = new PendingMessage(createdAt, "sending file");
+        updateComposer();
+
+        chatHandle
+                .sendFileAsync(token, file, roomId, createdAt)
+                .whenComplete((_, error) -> Platform.runLater(() -> {
+                    if (error != null) {
+                        log.error("fail to send file, error: {}", error.getMessage());
+                        failSend(error);
+                    } else if (!Boolean.TRUE.equals(peerOnline)) {
+                        finishSend("Статус собеседника изменился. Черновик сохранён.");
+                    } else {
+                        log.info("Файл успешно отправлен на сервер");
+                        finishSend("");
+                    }
+
+                }));
     }
 
     private void sendCheckedMessage(String message) {
