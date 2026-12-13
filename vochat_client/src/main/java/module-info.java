@@ -26,4 +26,5 @@ module com.lipton.vochat_client {
     exports com.lipton.vochat_client.models;
     exports com.lipton.vochat_client.handles;
     exports com.lipton.vochat_client.crypto.context;
+    exports com.lipton.vochat_client.crypto.models;
 }

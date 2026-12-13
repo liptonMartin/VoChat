@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
+import com.lipton.vochat_client.crypto.configs.Config;
 import com.lipton.vochat_client.crypto.configs.Rc6Config;
+import com.lipton.vochat_client.crypto.configs.SerpentConfig;
 import com.lipton.vochat_client.crypto.context.CryptoContext;
 import com.lipton.vochat_client.crypto.models.Algorithm;
 import com.lipton.vochat_client.crypto.models.EncryptMode;
@@ -57,7 +59,7 @@ import java.util.concurrent.CompletionException;
 @Slf4j
 public class ChatController {
     private final ObjectMapper mapper = new ObjectMapper();
-    private Rc6Config config;
+    private Config config;
     private volatile CryptoContext cryptoContext;
     private final PresenceIndicator presence = new PresenceIndicator();
 
@@ -79,6 +81,10 @@ public class ChatController {
     private long presenceRevision;
     private boolean checkingPresence;
     private PendingMessage pendingMessage;
+
+    private Algorithm algorithm;
+    private EncryptMode encryptMode;
+    private PaddingMode paddingMode;
 
     public ChatController(Application application, ChatHandle chatHandle, UUID roomId, String peerUsername) {
         this.application = application;
@@ -371,6 +377,9 @@ public class ChatController {
                             applyRoomPresence(roomDto, userId);
                         }
                     });
+                    this.algorithm = roomDto.algorithm();
+                    this.encryptMode = roomDto.encryptMode();
+                    this.paddingMode = roomDto.paddingMode();
                     if (peerUsername == null) {
                         loadPeerUsername(jwtToken, roomDto.peerId(userId));
                     }
@@ -400,10 +409,8 @@ public class ChatController {
             var key = repository.getKey(roomId);
 
             if (key != null) {
-                // TODO: нужно сделать выбор алгоритма на уровне создания комнаты
-                // TODO: использоваь значения из комнаты, а не хардкод
-                initializeConfig(Algorithm.RC6, key);
-                initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
+                initializeConfig(algorithm, key);
+                initializeCryptoContext(encryptMode, paddingMode);
             }
         } catch (SQLException e) {
             throw new CompletionException(e);
@@ -632,9 +639,8 @@ public class ChatController {
         var mod = new BigInteger(modString);
         try {
             var key = chatHandle.processPartnerAcceptRoom(roomId, powPartnerNumber, mod);
-            // TODO: использоваь значения из комнаты, а не хардкод
-            initializeConfig(Algorithm.RC6, key);
-            initializeCryptoContext(EncryptMode.ECB, PaddingMode.ANSI_X923);
+            initializeConfig(algorithm, key);
+            initializeCryptoContext(encryptMode, paddingMode);
             Platform.runLater(() -> {
                 chatInfoLabel.setText("");
                 updateComposer();
@@ -647,6 +653,7 @@ public class ChatController {
     private void initializeConfig(Algorithm algorithm, byte[] key) {
         this.config = switch (algorithm) {
             case Algorithm.RC6 -> new Rc6Config(key);
+            case Algorithm.SERPENT -> new SerpentConfig(key);
         };
     }
 

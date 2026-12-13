@@ -5,6 +5,9 @@ import com.google.common.hash.Hashing;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.crypto.context.CryptoContext;
 import com.lipton.vochat_client.crypto.diffiehellman.PrimitiveRootOfUnityGenerator;
+import com.lipton.vochat_client.crypto.models.Algorithm;
+import com.lipton.vochat_client.crypto.models.EncryptMode;
+import com.lipton.vochat_client.crypto.models.PaddingMode;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.models.ChatMessage;
@@ -44,7 +47,9 @@ public class ChatHandle {
         this.connection = connection;
     }
 
-    public CompletableFuture<Void> createRoom(String jwtToken, UUID partnerId) throws JsonProcessingException {
+    public CompletableFuture<Void> createRoom(
+            String jwtToken, UUID partnerId, Algorithm algorithm, EncryptMode encryptMode, PaddingMode paddingMode
+    ) throws JsonProcessingException {
         var mod = BigInteger.probablePrime(numBits, random);
         var number = new BigInteger(numBits, random);
         var root = PrimitiveRootOfUnityGenerator.generateFirst(mod, true);
@@ -52,7 +57,7 @@ public class ChatHandle {
         var powNumber = root.modPow(number, mod);
 
         return client
-                .createRoomAsync(jwtToken, partnerId, powNumber, root, mod)
+                .createRoomAsync(jwtToken, partnerId, powNumber, root, mod, algorithm, encryptMode, paddingMode)
                 .thenAccept(response -> {
                     try {
                         saveRoomLocal(response.roomId(), number.toString());

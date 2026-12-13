@@ -3,6 +3,9 @@ package com.lipton.vochat_client.controllers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
+import com.lipton.vochat_client.crypto.models.Algorithm;
+import com.lipton.vochat_client.crypto.models.EncryptMode;
+import com.lipton.vochat_client.crypto.models.PaddingMode;
 import com.lipton.vochat_client.dto.ContactDto;
 import com.lipton.vochat_client.handles.ChatHandle;
 import javafx.application.Platform;
@@ -38,6 +41,15 @@ public class CreateChatController {
     private ComboBox<ContactDto> contactsComboBox;
 
     @FXML
+    private ComboBox<Algorithm> algorithmComboBox;
+
+    @FXML
+    private ComboBox<EncryptMode> encryptModeComboBox;
+
+    @FXML
+    private ComboBox<PaddingMode> paddingModeComboBox;
+
+    @FXML
     private Button contactsButton;
 
     @FXML
@@ -54,6 +66,16 @@ public class CreateChatController {
         backButton.disableProperty().bind(creating);
         contactsButton.disableProperty().bind(creating);
         contactsComboBox.disableProperty().bind(creating);
+        algorithmComboBox.disableProperty().bind(creating);
+        encryptModeComboBox.disableProperty().bind(creating);
+        paddingModeComboBox.disableProperty().bind(creating);
+
+        algorithmComboBox.getItems().setAll(Algorithm.values());
+        encryptModeComboBox.getItems().setAll(EncryptMode.values());
+        paddingModeComboBox.getItems().setAll(PaddingMode.values());
+        algorithmComboBox.setValue(Algorithm.RC6);
+        encryptModeComboBox.setValue(EncryptMode.ECB);
+        paddingModeComboBox.setValue(PaddingMode.ANSI_X923);
 
         var userId = application.getUserId();
         contactsComboBox.setConverter(new StringConverter<>() {
@@ -91,13 +113,16 @@ public class CreateChatController {
     private void create() {
         var partner = contactsComboBox.getValue();
         var partnerId = partner.peerId(application.getUserId());
+        var algorithm = algorithmComboBox.getValue();
+        var encryptMode = encryptModeComboBox.getValue();
+        var paddingMode = paddingModeComboBox.getValue();
 
         creating.set(true);
         errorLabel.setText("Отправка приглашения…");
         var token = application.getToken();
         CompletableFuture.supplyAsync(() -> {
             try {
-                return chatHandle.createRoom(token, partnerId);
+                return chatHandle.createRoom(token, partnerId, algorithm, encryptMode, paddingMode);
             } catch (JsonProcessingException e) {
                 throw new CompletionException(e);
             }

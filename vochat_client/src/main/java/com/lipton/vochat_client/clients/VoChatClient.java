@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.bodies.*;
+import com.lipton.vochat_client.crypto.models.Algorithm;
+import com.lipton.vochat_client.crypto.models.EncryptMode;
+import com.lipton.vochat_client.crypto.models.PaddingMode;
 import com.lipton.vochat_client.dto.*;
 
 import java.math.BigInteger;
@@ -56,11 +59,12 @@ public class VoChatClient {
     }
 
     public CompletableFuture<RoomDto> createRoomAsync(
-            String jwtToken, UUID partnerId, BigInteger powNumber, BigInteger root, BigInteger mod
+            String jwtToken, UUID partnerId, BigInteger powNumber, BigInteger root, BigInteger mod,
+            Algorithm algorithm, EncryptMode encryptMode, PaddingMode paddingMode
     ) throws JsonProcessingException {
         var url = this.url + "/chat/create";
 
-        var rawBody = new CreateRoomBody(partnerId, powNumber, root, mod);
+        var rawBody = new CreateRoomBody(partnerId, powNumber, root, mod, algorithm, encryptMode, paddingMode);
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 

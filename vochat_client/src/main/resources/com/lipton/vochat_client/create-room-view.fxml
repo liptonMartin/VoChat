@@ -9,6 +9,12 @@
     <Label text="Новый чат" style="-fx-font-size: 22px;"/>
     <Label text="Собеседник"/>
     <ComboBox fx:id="contactsComboBox" promptText="Выберите контакт" maxWidth="Infinity"/>
+    <Label text="Алгоритм"/>
+    <ComboBox fx:id="algorithmComboBox" maxWidth="Infinity"/>
+    <Label text="Режим шифрования"/>
+    <ComboBox fx:id="encryptModeComboBox" maxWidth="Infinity"/>
+    <Label text="Режим дополнения"/>
+    <ComboBox fx:id="paddingModeComboBox" maxWidth="Infinity"/>
     <Label fx:id="errorLabel" wrapText="true"/>
     <HBox spacing="10">
         <Button fx:id="backButton" text="К списку чатов" cancelButton="true"/>
