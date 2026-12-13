@@ -61,6 +61,9 @@ public class HomeController {
     private Button openChatButton;
 
     @FXML
+    private Button deleteChatButton;
+
+    @FXML
     private Button openInvitationButton;
 
     @FXML
@@ -70,6 +73,7 @@ public class HomeController {
     private void initialize() {
         accountLabel.setText("Вы вошли как @" + application.getUsername());
         configureRoomList(chatList, openChatButton);
+        deleteChatButton.disableProperty().bind(chatList.getSelectionModel().selectedItemProperty().isNull());
         configureRoomList(newChatList, openInvitationButton);
         chatList.setPlaceholder(new Label("Активных чатов пока нет"));
         newChatList.setPlaceholder(new Label("Приглашений пока нет"));
