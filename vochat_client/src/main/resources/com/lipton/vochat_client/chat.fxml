@@ -16,6 +16,7 @@
             </HBox>
         </VBox>
     </HBox>
+    <Label fx:id="cryptoDetailsLabel" wrapText="true" visible="false"/>
     <Label fx:id="chatInfoLabel" wrapText="true"/>
     <TitledPane fx:id="incomingFilesPane" text="Загрузка файлов" visible="false">
         <ScrollPane fitToWidth="true" prefViewportHeight="64">

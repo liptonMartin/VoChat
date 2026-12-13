@@ -108,6 +108,9 @@ public class ChatController {
     private Button refreshPresenceButton;
 
     @FXML
+    private Label cryptoDetailsLabel;
+
+    @FXML
     private Label chatInfoLabel;
 
     @FXML
@@ -152,6 +155,7 @@ public class ChatController {
         attachFileButton.setDisable(true);
         messageField.setDisable(true);
         chatMessages.heightProperty().addListener((_, _, _) -> chatScroll.setVvalue(1));
+        cryptoDetailsLabel.managedProperty().bind(cryptoDetailsLabel.visibleProperty());
         incomingFilesPane.managedProperty().bind(incomingFilesPane.visibleProperty());
         outgoingFilesPane.managedProperty().bind(outgoingFilesPane.visibleProperty());
 
@@ -375,6 +379,12 @@ public class ChatController {
                     Platform.runLater(() -> {
                         if (active) {
                             applyRoomPresence(roomDto, userId);
+                            cryptoDetailsLabel.setText("Алгоритм %s · Режим шифрования %s · Дополнение %s".formatted(
+                                    Objects.toString(roomDto.algorithm(), "—"),
+                                    Objects.toString(roomDto.encryptMode(), "—"),
+                                    Objects.toString(roomDto.paddingMode(), "—")
+                            ));
+                            cryptoDetailsLabel.setVisible(true);
                         }
                     });
                     this.algorithm = roomDto.algorithm();
