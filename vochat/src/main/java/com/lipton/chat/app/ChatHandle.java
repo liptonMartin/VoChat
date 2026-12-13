@@ -3,6 +3,9 @@ package com.lipton.chat.app;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.auth.repository.UserRepository;
 import com.lipton.chat.entities.RoomEntity;
+import com.lipton.chat.models.Algorithm;
+import com.lipton.chat.models.EncryptMode;
+import com.lipton.chat.models.PaddingMode;
 import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.payloads.AcceptRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
@@ -41,14 +44,31 @@ public class ChatHandle {
 
     @Transactional
     public RoomDto createRoom(
-            UUID creatorId, UUID partnerId, BigInteger powNumber, BigInteger root, BigInteger mod
+            UUID creatorId,
+            UUID partnerId,
+            BigInteger powNumber,
+            BigInteger root,
+            BigInteger mod,
+            Algorithm algorithm,
+            EncryptMode encryptMode,
+            PaddingMode paddingMode
     ) throws IOException {
         log.info("[{}] Starting create room with partner {}", creatorId, partnerId);
 
         var instant = clock.instant().toEpochMilli();
 
         var roomId = UUID.ofEpochMillis(instant);
-        var roomEntity = new RoomEntity(roomId, creatorId, partnerId, powNumber.toString(), root.toString(), mod.toString());
+        var roomEntity = new RoomEntity(
+                roomId,
+                creatorId,
+                partnerId,
+                powNumber.toString(),
+                root.toString(),
+                mod.toString(),
+                algorithm,
+                encryptMode,
+                paddingMode
+        );
 
         log.info("[{}] Saving room in DB", creatorId);
         roomRepository.save(roomEntity);
@@ -57,7 +77,18 @@ public class ChatHandle {
         var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
         var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
         var roomDto = new RoomDto(
-                roomId, creatorId, partnerId, powNumber, null, root, mod, isOnlineCreator, isOnlinePartner
+                roomId,
+                creatorId,
+                partnerId,
+                powNumber,
+                null,
+                root,
+                mod,
+                algorithm,
+                encryptMode,
+                paddingMode,
+                isOnlineCreator,
+                isOnlinePartner
         );
         var newRoomPayload = new NewRoomPayload(roomId, creatorId, powNumber, root, mod);
         var wsMessage = new WsMessage(newRoomPayload);

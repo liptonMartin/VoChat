@@ -11,6 +11,9 @@ public record RoomDto(
         BigInteger powPartnerNumber,
         BigInteger root,
         BigInteger mod,
+        Algorithm algorithm,
+        EncryptMode encryptMode,
+        PaddingMode paddingMode,
         boolean isOnlineCreator,
         boolean isOnlinePartner
 ) {

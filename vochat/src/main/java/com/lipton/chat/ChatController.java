@@ -24,14 +24,21 @@ public class ChatController {
     private final ChatHandle chatHandle;
 
     @PostMapping("/create")
-    public ResponseEntity<RoomDto> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomBody body) throws IOException {
+    public ResponseEntity<RoomDto> create(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomBody body
+    ) throws IOException {
         var userId = Optional
                 .ofNullable(jwt.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
 
         var partnerId = body.partnerId();
+        var algorithm = body.algorithm();
+        var encryptMode = body.encryptMode();
+        var paddingMode = body.paddingMode();
         BigInteger powNumber = body.powNumber(), root = body.root(), mod = body.mod();
-        var roomDto = chatHandle.createRoom(UUID.fromString(userId), partnerId, powNumber, root, mod);
+        var roomDto = chatHandle.createRoom(
+                UUID.fromString(userId), partnerId, powNumber, root, mod, algorithm, encryptMode, paddingMode
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(roomDto);
     }
 

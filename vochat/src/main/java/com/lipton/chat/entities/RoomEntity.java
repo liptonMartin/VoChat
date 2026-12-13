@@ -1,5 +1,8 @@
 package com.lipton.chat.entities;
 
+import com.lipton.chat.models.Algorithm;
+import com.lipton.chat.models.EncryptMode;
+import com.lipton.chat.models.PaddingMode;
 import com.lipton.chat.models.RoomDto;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -38,18 +41,28 @@ public class RoomEntity {
     @Column(name = "partner_pow_number", length = 1024)
     private String partnerPowNumber;
 
+    @Column(nullable = false, length = 16)
+    private Algorithm algorithm;
+
+    @Column(nullable = false, name = "encrypt_mode", length = 16)
+    private EncryptMode encryptMode;
+
+    @Column(nullable = false, name = "padding_mode", length = 16)
+    private PaddingMode paddingMode;
+
     protected RoomEntity() {
     }
 
     public RoomEntity(
-            UUID roomId, UUID creatorId, UUID partnerId, String powNumber, String root, String mod, String partnerPowNumber
-    ) {
-        this(roomId, creatorId, partnerId, powNumber, root, mod);
-        this.partnerPowNumber = partnerPowNumber;
-    }
-
-    public RoomEntity(
-            UUID roomId, UUID creatorId, UUID partnerId, String powNumber, String root, String mod
+            UUID roomId,
+            UUID creatorId,
+            UUID partnerId,
+            String powNumber,
+            String root,
+            String mod,
+            Algorithm algorithm,
+            EncryptMode encryptMode,
+            PaddingMode paddingMode
     ) {
         this.roomId = roomId;
         this.creatorId = creatorId;
@@ -57,6 +70,9 @@ public class RoomEntity {
         this.powNumber = powNumber;
         this.root = root;
         this.mod = mod;
+        this.algorithm = algorithm;
+        this.encryptMode = encryptMode;
+        this.paddingMode = paddingMode;
     }
 
     public RoomDto toRoomDto(boolean isOnlineCreator, boolean isOnlinePartner) {
@@ -70,6 +86,9 @@ public class RoomEntity {
                 partnerPowNumber,
                 new BigInteger(root),
                 new BigInteger(mod),
+                algorithm,
+                encryptMode,
+                paddingMode,
                 isOnlineCreator,
                 isOnlinePartner
         );
