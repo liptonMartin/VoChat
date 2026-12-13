@@ -27,6 +27,8 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -49,6 +51,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -536,9 +539,13 @@ public class ChatController {
     }
 
     private Path createUniqueFile(String filename, Path directory) throws IOException {
+        int extensionStart = filename.lastIndexOf('.');
+        var basename = extensionStart > 0 ? filename.substring(0, extensionStart) : filename;
+        var extension = extensionStart > 0 ? filename.substring(extensionStart) : "";
+
         var counter = 0;
         while (true) {
-            var uniqueFilename = filename + (counter != 0 ? ("(" + counter + ")") : "");
+            var uniqueFilename = counter == 0 ? filename : basename + "(" + counter + ")" + extension;
             try {
                 return Files.createFile(directory.resolve(uniqueFilename));
             } catch (FileAlreadyExistsException e) {
@@ -577,7 +584,14 @@ public class ChatController {
     }
 
     private void addFileMessage(Path file, String username, long createdAt) {
-        var link = new Hyperlink(file.getFileName().toString());
+        if (Files.notExists(file)) {
+            addTextMessage(convertToPrettyMessage(
+                    "Файл не найден или удалён: " + file.toAbsolutePath(), username, createdAt));
+            return;
+        }
+
+        var filename = file.getFileName().toString();
+        var link = new Hyperlink(filename);
         link.setWrapText(true);
         link.setTooltip(new Tooltip("Показать папку файла"));
         link.setOnAction(_ -> {
@@ -596,6 +610,20 @@ public class ChatController {
         var label = new Label(convertToPrettyMessage("", username, createdAt));
         label.setGraphic(link);
         label.setContentDisplay(ContentDisplay.RIGHT);
+
+        var name = filename.toLowerCase(Locale.ROOT);
+        if (name.endsWith(".png") || name.endsWith(".jpg")) {
+            var image = new Image(file.toUri().toString(), 320, 240, true, true);
+            if (image.isError()) {
+                var error = new Label("Не удалось открыть изображение: " + file.toAbsolutePath());
+                error.setWrapText(true);
+                addChatRow(new VBox(4, label, error));
+            } else {
+                addChatRow(new VBox(4, label, new ImageView(image)));
+            }
+            return;
+        }
+
         addChatRow(label);
     }
 
