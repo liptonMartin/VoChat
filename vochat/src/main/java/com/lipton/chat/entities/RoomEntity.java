@@ -4,10 +4,7 @@ import com.lipton.chat.models.Algorithm;
 import com.lipton.chat.models.EncryptMode;
 import com.lipton.chat.models.PaddingMode;
 import com.lipton.chat.models.RoomDto;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 
 import java.math.BigInteger;
@@ -41,12 +38,15 @@ public class RoomEntity {
     @Column(name = "partner_pow_number", length = 1024)
     private String partnerPowNumber;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private Algorithm algorithm;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, name = "encrypt_mode", length = 16)
     private EncryptMode encryptMode;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, name = "padding_mode", length = 16)
     private PaddingMode paddingMode;
 
