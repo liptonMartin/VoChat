@@ -30,7 +30,7 @@ public class CryptoContext {
             PaddingMode paddingMode,
             byte[] initializationVector
     ) {
-        if (config.getKey() == null || config.getKey().length == 0)
+        if (config.key() == null || config.key().length == 0)
             throw new IllegalArgumentException("Key cannot be null or empty");
 
         if (encryptMode == null)
@@ -39,7 +39,7 @@ public class CryptoContext {
         if (paddingMode == null)
             throw new IllegalArgumentException("Padding mode cannot be null");
 
-        this.key = config.getKey();
+        this.key = config.key();
         this.encryptMode = encryptMode;
         this.paddingMode = paddingMode;
         this.initializationVector = initializationVector == null

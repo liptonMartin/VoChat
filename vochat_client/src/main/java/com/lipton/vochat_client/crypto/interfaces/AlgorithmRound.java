@@ -3,11 +3,11 @@ package com.lipton.vochat_client.crypto.interfaces;
 import java.nio.ByteBuffer;
 
 public interface AlgorithmRound {
-    default void DoEncrypt(byte[][] state, byte[][] roundKey) {
+    default void DoEncrypt(int[] block, int[] roundKey, int roundNumber) {
         throw new UnsupportedOperationException("Not implemented!");
     }
 
-    default void DoDecrypt(byte[][] state, byte[][] roundKey) {
+    default void DoDecrypt(int[] block, int[] roundKey, int roundNumber) {
         throw new UnsupportedOperationException("Not implemented!");
     }
 

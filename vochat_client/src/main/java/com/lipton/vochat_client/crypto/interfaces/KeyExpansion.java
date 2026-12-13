@@ -5,7 +5,7 @@ public interface KeyExpansion {
         throw new UnsupportedOperationException("Not implemented!");
     }
 
-    default byte[][] expandKey2D(byte[] key) {
+    default int[][] expandKey2D(byte[] key) {
         throw new UnsupportedOperationException("Not implemented!");
     }
 

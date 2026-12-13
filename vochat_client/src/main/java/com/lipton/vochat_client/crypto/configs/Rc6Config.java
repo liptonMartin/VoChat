@@ -2,15 +2,10 @@ package com.lipton.vochat_client.crypto.configs;
 
 import com.lipton.vochat_client.crypto.rc6.Rc6;
 
-public final class Rc6Config implements Config {
-    private final byte[] key;
-
-    public Rc6Config(byte[] key) {
-        this.key = key;
-    }
+public record Rc6Config(byte[] key) implements Config {
 
     @Override
-    public byte[] getKey() {
+    public byte[] key() {
         return key.clone();
     }
 
