@@ -105,7 +105,8 @@ public class ChatController {
                 body.accumulationHash(),
                 body.isFile(),
                 body.currentChunk(),
-                body.chunkCount()
+                body.chunkCount(),
+                body.initializationVector()
         );
 
         return ResponseEntity.status(HttpStatus.CREATED).build();

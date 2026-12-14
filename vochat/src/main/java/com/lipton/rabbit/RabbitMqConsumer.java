@@ -35,7 +35,8 @@ public class RabbitMqConsumer {
                 byte[] accumulationHash,
                 boolean isFile,
                 int currentChunk,
-                int chunkCount
+                int chunkCount,
+                byte[] initializationVector
         )) {
 
             log.info("[{}] Handle roomID: {}, senderId: {}", queue, roomId, senderId);
@@ -50,7 +51,8 @@ public class RabbitMqConsumer {
                     accumulationHash,
                     isFile,
                     currentChunk,
-                    chunkCount
+                    chunkCount,
+                    initializationVector
             );
 
             return;

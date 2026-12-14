@@ -12,6 +12,7 @@ public record RabbitMessagePayload(
         byte[] accumulationHash,
         boolean isFile,
         int currentChunk,
-        int chunkCount
+        int chunkCount,
+        byte[] initializationVector
 ) implements RabbitPayload {
 }

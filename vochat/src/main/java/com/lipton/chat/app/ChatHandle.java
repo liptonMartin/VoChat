@@ -186,7 +186,8 @@ public class ChatHandle {
             byte[] accumulationHash,
             boolean isFile,
             int currentChunk,
-            int chunkCount
+            int chunkCount,
+            byte[] initializationVector
     ) {
         var userEntity = userRepository
                 .findById(senderId)
@@ -202,7 +203,8 @@ public class ChatHandle {
                 accumulationHash,
                 isFile,
                 currentChunk,
-                chunkCount
+                chunkCount,
+                initializationVector
         );
         producer.send(roomId, payload);
     }
@@ -217,7 +219,8 @@ public class ChatHandle {
             byte[] accumulationHash,
             boolean isFile,
             int currentChunk,
-            int chunkCount
+            int chunkCount,
+            byte[] initializationVector
     ) throws IOException {
         log.info("Sending message to room {}", roomId);
 
@@ -242,7 +245,8 @@ public class ChatHandle {
                     accumulationHash,
                     isFile,
                     currentChunk,
-                    chunkCount
+                    chunkCount,
+                    initializationVector
             );
             var wsMessage = new WsMessage(payload);
             wsChatHandler.sendMessage(creatorId, wsMessage);

@@ -1,5 +1,6 @@
 package com.lipton.chat.payloads;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lipton.ws.models.WsPayload;
 
 import java.util.UUID;
@@ -14,6 +15,7 @@ public record MessagePayload(
         byte[] accumulationHash,
         boolean isFile,
         int currentChunk,
-        int chunkCount
+        int chunkCount,
+        @JsonInclude(JsonInclude.Include.NON_NULL) byte[] initializationVector
 ) implements WsPayload {
 }
