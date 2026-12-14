@@ -11,24 +11,25 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 public class CryptoContext {
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final byte[] key;
     private final SymmetricalAlgorithm algorithm;
     private final EncryptMode encryptMode;
     private final PaddingMode paddingMode;
-    private final byte[] initializationVector;
 
     private final int blockSizeBytes;
 
     public CryptoContext(
             Config config,
             EncryptMode encryptMode,
-            PaddingMode paddingMode,
-            byte[] initializationVector
+            PaddingMode paddingMode
     ) {
         if (config.key() == null || config.key().length == 0)
             throw new IllegalArgumentException("Key cannot be null or empty");
@@ -42,53 +43,60 @@ public class CryptoContext {
         this.key = config.key();
         this.encryptMode = encryptMode;
         this.paddingMode = paddingMode;
-        this.initializationVector = initializationVector == null
-                ? null
-                : initializationVector.clone();
 
         this.algorithm = config.createAlgorithm();
         this.blockSizeBytes = this.algorithm.getBlockSizeBytes();
 
         if (blockSizeBytes <= 0 || blockSizeBytes > 255)
             throw new IllegalArgumentException("Invalid algorithm block size");
+    }
 
-        if (encryptMode != EncryptMode.ECB) {
-            if (this.initializationVector == null)
-                throw new IllegalArgumentException("Initialization vector cannot be null");
+    public byte[] newInitializationVector() {
+        if (encryptMode == EncryptMode.ECB) {
+            return null;
+        }
+        var iv = new byte[blockSizeBytes];
+        RANDOM.nextBytes(iv);
+        return iv;
+    }
 
-            if (this.initializationVector.length != blockSizeBytes)
-                throw new IllegalArgumentException(
-                        "Initialization vector length must equal block size"
-                );
+    private void validateInitializationVector(byte[] initializationVector) {
+        if (encryptMode != EncryptMode.ECB
+                && (initializationVector == null || initializationVector.length != blockSizeBytes)) {
+            throw new IllegalArgumentException("Initialization vector length must equal block size");
         }
     }
 
-    public CompletableFuture<byte[]> encryptAsync(byte[] data) {
+    public CompletableFuture<byte[]> encryptAsync(byte[] data, byte[] initializationVector) {
         if (data == null)
             return CompletableFuture.failedFuture(
                     new IllegalArgumentException("Data cannot be null")
             );
 
-        return CompletableFuture.supplyAsync(() -> encrypt(data));
+        var iv = initializationVector == null ? null : initializationVector.clone();
+        return CompletableFuture.supplyAsync(() -> encrypt(data, iv));
     }
 
-    public CompletableFuture<byte[]> decryptAsync(byte[] data) {
+    public CompletableFuture<byte[]> decryptAsync(byte[] data, byte[] initializationVector) {
         if (data == null)
             return CompletableFuture.failedFuture(
                     new IllegalArgumentException("Data cannot be null")
             );
 
-        return CompletableFuture.supplyAsync(() -> decrypt(data));
+        var iv = initializationVector == null ? null : initializationVector.clone();
+        return CompletableFuture.supplyAsync(() -> decrypt(data, iv));
     }
 
     public CompletableFuture<Void> encryptFileAsync(
             Path inputPath,
             Path outputPath,
-            int chunkSizeBytes
+            int chunkSizeBytes,
+            byte[] initializationVector
     ) {
+        var iv = initializationVector == null ? null : initializationVector.clone();
         return CompletableFuture.runAsync(() -> {
             try {
-                processFile(inputPath, outputPath, chunkSizeBytes, true);
+                processFile(inputPath, outputPath, chunkSizeBytes, true, iv);
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
@@ -98,11 +106,13 @@ public class CryptoContext {
     public CompletableFuture<Void> decryptFileAsync(
             Path inputPath,
             Path outputPath,
-            int chunkSizeBytes
+            int chunkSizeBytes,
+            byte[] initializationVector
     ) {
+        var iv = initializationVector == null ? null : initializationVector.clone();
         return CompletableFuture.runAsync(() -> {
             try {
-                processFile(inputPath, outputPath, chunkSizeBytes, false);
+                processFile(inputPath, outputPath, chunkSizeBytes, false, iv);
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
@@ -113,7 +123,8 @@ public class CryptoContext {
             Path inputPath,
             Path outputPath,
             int chunkSizeBytes,
-            boolean encrypt
+            boolean encrypt,
+            byte[] initializationVector
     ) throws IOException {
         if (inputPath == null || outputPath == null)
             throw new IllegalArgumentException("File path cannot be null");
@@ -225,7 +236,8 @@ public class CryptoContext {
         output.write(unpaddedBlock);
     }
 
-    private byte[] encrypt(byte[] data) {
+    private byte[] encrypt(byte[] data, byte[] initializationVector) {
+        validateInitializationVector(initializationVector);
         var paddedData = Padding.addPadding(data, blockSizeBytes, paddingMode);
         var countBlocks = paddedData.length / blockSizeBytes;
 
@@ -234,19 +246,20 @@ public class CryptoContext {
 
         return switch (encryptMode) {
             case ECB -> encryptEcb(paddedData, countBlocks);
-            case CBC -> encryptCbc(paddedData, countBlocks);
-            case PCBC -> encryptPcbc(paddedData, countBlocks);
-            case CFB -> encryptCfb(paddedData, countBlocks);
-            case OFB -> encryptOfb(paddedData, countBlocks);
-            case CTR -> encryptCounterMode(paddedData, countBlocks, false);
-            case RANDOM_DELTA -> encryptCounterMode(paddedData, countBlocks, true);
+            case CBC -> encryptCbc(paddedData, countBlocks, initializationVector);
+            case PCBC -> encryptPcbc(paddedData, countBlocks, initializationVector);
+            case CFB -> encryptCfb(paddedData, countBlocks, initializationVector);
+            case OFB -> encryptOfb(paddedData, countBlocks, initializationVector);
+            case CTR -> encryptCounterMode(paddedData, countBlocks, false, initializationVector);
+            case RANDOM_DELTA -> encryptCounterMode(paddedData, countBlocks, true, initializationVector);
             default -> throw new UnsupportedOperationException(
                     "Encryption mode is not implemented yet: " + encryptMode
             );
         };
     }
 
-    private byte[] decrypt(byte[] data) {
+    private byte[] decrypt(byte[] data, byte[] initializationVector) {
+        validateInitializationVector(initializationVector);
         if (data.length == 0 || data.length % blockSizeBytes != 0)
             throw new IllegalArgumentException("Invalid encrypted data length");
 
@@ -254,12 +267,12 @@ public class CryptoContext {
 
         var decryptedData = switch (encryptMode) {
             case ECB -> decryptEcb(data, countBlocks);
-            case CBC -> decryptCbc(data, countBlocks);
-            case PCBC -> decryptPcbc(data, countBlocks);
-            case CFB -> decryptCfb(data, countBlocks);
-            case OFB -> decryptOfb(data, countBlocks);
-            case CTR -> encryptCounterMode(data, countBlocks, false);
-            case RANDOM_DELTA -> encryptCounterMode(data, countBlocks, true);
+            case CBC -> decryptCbc(data, countBlocks, initializationVector);
+            case PCBC -> decryptPcbc(data, countBlocks, initializationVector);
+            case CFB -> decryptCfb(data, countBlocks, initializationVector);
+            case OFB -> decryptOfb(data, countBlocks, initializationVector);
+            case CTR -> encryptCounterMode(data, countBlocks, false, initializationVector);
+            case RANDOM_DELTA -> encryptCounterMode(data, countBlocks, true, initializationVector);
             default -> throw new UnsupportedOperationException(
                     "Decryption mode is not implemented yet: " + encryptMode
             );
@@ -320,7 +333,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] encryptCbc(byte[] data, int countBlocks) {
+    private byte[] encryptCbc(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousBlock = initializationVector.clone();
@@ -344,7 +357,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] decryptCbc(byte[] data, int countBlocks) {
+    private byte[] decryptCbc(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         for (int i = 0; i < countBlocks; ++i) {
@@ -369,7 +382,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] encryptPcbc(byte[] data, int countBlocks) {
+    private byte[] encryptPcbc(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousEncryptedBlock = initializationVector.clone();
@@ -396,7 +409,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] decryptPcbc(byte[] data, int countBlocks) {
+    private byte[] decryptPcbc(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousEncryptedBlock = initializationVector.clone();
@@ -427,7 +440,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] encryptCfb(byte[] data, int countBlocks) {
+    private byte[] encryptCfb(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousEncryptedBlock = initializationVector.clone();
@@ -452,7 +465,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] decryptCfb(byte[] data, int countBlocks) {
+    private byte[] decryptCfb(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousEncryptedBlock = initializationVector.clone();
@@ -477,7 +490,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] encryptOfb(byte[] data, int countBlocks) {
+    private byte[] encryptOfb(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousGamma = initializationVector.clone();
@@ -502,7 +515,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] decryptOfb(byte[] data, int countBlocks) {
+    private byte[] decryptOfb(byte[] data, int countBlocks, byte[] initializationVector) {
         var result = new byte[data.length];
 
         var previousGamma = initializationVector.clone();
@@ -527,7 +540,7 @@ public class CryptoContext {
         return result;
     }
 
-    private byte[] encryptCounterMode(byte[] data, int countBlocks, boolean randomDelta) {
+    private byte[] encryptCounterMode(byte[] data, int countBlocks, boolean randomDelta, byte[] initializationVector) {
         var result = new byte[data.length];
         var initialCounter = new BigInteger(1, initializationVector);
 

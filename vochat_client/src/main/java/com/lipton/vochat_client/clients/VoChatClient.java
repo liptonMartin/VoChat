@@ -87,11 +87,12 @@ public class VoChatClient {
     }
 
     public CompletableFuture<Void> sendTextMessage(
-            String jwtToken, UUID roomId, byte[] message, long createdAt, byte[] accumulationHash
+            String jwtToken, UUID roomId, byte[] message, long createdAt, byte[] accumulationHash,
+            byte[] initializationVector
     ) throws JsonProcessingException {
         var url = this.url + "/chat/send?roomId=" + roomId.toString();
 
-        var rawBody = new SendMessageBody(message, createdAt, accumulationHash);
+        var rawBody = new SendMessageBody(message, createdAt, accumulationHash, initializationVector);
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 
@@ -107,11 +108,14 @@ public class VoChatClient {
             long createdAt,
             byte[] accumulationHash,
             long currentChunk,
-            long chunkCount
+            long chunkCount,
+            byte[] initializationVector
     ) throws JsonProcessingException {
         var url = this.url + "/chat/send?roomId=" + roomId.toString();
 
-        var rawBody = new SendMessageBody(message, filename, createdAt, accumulationHash, true, currentChunk, chunkCount);
+        var rawBody = new SendMessageBody(
+                message, filename, createdAt, accumulationHash, true, currentChunk, chunkCount, initializationVector
+        );
         var json = objectMapper.writeValueAsString(rawBody);
         var body = HttpRequest.BodyPublishers.ofString(json);
 

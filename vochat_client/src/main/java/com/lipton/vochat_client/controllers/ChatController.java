@@ -364,8 +364,10 @@ public class ChatController {
         updateComposer();
         chatInfoLabel.setText("");
         var token = application.getToken();
+        var context = cryptoContext;
+        var initializationVector = context.newInitializationVector();
         chatHandle
-                .encryptMessageAsync(cryptoContext, message)
+                .encryptMessageAsync(context, message, initializationVector)
                 .whenComplete((encrypted, error) -> Platform.runLater(() -> {
                     if (!active || pendingMessage != current) {
                         return;
@@ -375,7 +377,7 @@ public class ChatController {
                     } else if (!Boolean.TRUE.equals(peerOnline)) {
                         finishSend("Статус собеседника изменился. Черновик сохранён.");
                     } else {
-                        chatHandle.sendMessage(token, encrypted, roomId, current.createdAt())
+                        chatHandle.sendMessage(token, encrypted, roomId, current.createdAt(), initializationVector)
                                 .whenComplete((_, sendError) -> Platform.runLater(() -> {
                                     if (active && pendingMessage == current && sendError != null) {
                                         failSend(sendError);
@@ -548,7 +550,7 @@ public class ChatController {
         var row = downloadRows.get(id);
         var chunks = downloadChunks.get(id);
 
-        chatHandle.decryptFileChunkAsync(context, file, index, total, payload.message())
+        chatHandle.decryptFileChunkAsync(context, file, index, total, payload.message(), payload.initializationVector())
                 .whenComplete((_, error) -> Platform.runLater(() -> {
                     var written = downloadWritten.get(id);
                     if (written == null) {
@@ -693,7 +695,7 @@ public class ChatController {
             return;
         }
 
-        context.decryptAsync(cipherText).whenComplete((decryptedBytes, error) -> {
+        context.decryptAsync(cipherText, payload.initializationVector()).whenComplete((decryptedBytes, error) -> {
             if (error != null) {
                 log.error("ws[{}]: failed to decrypt {} MESSAGE, createdAt={}",
                         roomId, direction, payload.createdAt(), error);
@@ -751,8 +753,7 @@ public class ChatController {
             log.error("Failed to initialize crypto context, because config is null");
             throw new RuntimeException();
         }
-        // FIXME: создавать случайный IV
-        this.cryptoContext = new CryptoContext(this.config, encryptMode, paddingMode, new byte[16]);
+        this.cryptoContext = new CryptoContext(this.config, encryptMode, paddingMode);
     }
 
     private String convertToPrettyMessage(String message, String username, Long createdAt) {

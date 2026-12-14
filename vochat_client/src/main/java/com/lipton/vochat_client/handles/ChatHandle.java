@@ -194,15 +194,19 @@ public class ChatHandle {
         }
     }
 
-    public CompletableFuture<byte[]> encryptMessageAsync(CryptoContext context, String message) {
+    public CompletableFuture<byte[]> encryptMessageAsync(
+            CryptoContext context, String message, byte[] initializationVector
+    ) {
         var bytes = message.getBytes(StandardCharsets.UTF_8);
-        return context.encryptAsync(bytes);
+        return context.encryptAsync(bytes, initializationVector);
     }
 
-    public CompletableFuture<Void> sendMessage(String token, byte[] encrypted, UUID roomId, long createdAt) {
+    public CompletableFuture<Void> sendMessage(
+            String token, byte[] encrypted, UUID roomId, long createdAt, byte[] initializationVector
+    ) {
         try {
             var accumulationHash = createAccumulationHash("message", createdAt, roomId);
-            return client.sendTextMessage(token, roomId, encrypted, createdAt, accumulationHash);
+            return client.sendTextMessage(token, roomId, encrypted, createdAt, accumulationHash, initializationVector);
         } catch (JsonProcessingException e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -321,10 +325,12 @@ public class ChatHandle {
     ) {
         var bytes = new byte[buffer.remaining()];
         buffer.get(bytes);
-        return context.encryptAsync(bytes).thenCompose(encrypted -> {
+        var initializationVector = context.newInitializationVector();
+        return context.encryptAsync(bytes, initializationVector).thenCompose(encrypted -> {
             try {
                 return client.sendFileMessage(
-                        token, roomId, encrypted, filename, createdAt, accumulationHash, chunkNumber, chunkCount
+                        token, roomId, encrypted, filename, createdAt, accumulationHash, chunkNumber, chunkCount,
+                        initializationVector
                 );
             } catch (JsonProcessingException e) {
                 log.error("Failed to serialize payload");
@@ -334,9 +340,10 @@ public class ChatHandle {
     }
 
     public CompletableFuture<Void> decryptFileChunkAsync(
-            CryptoContext context, Path filePath, int chunkNumber, int chunkCount, byte[] cipherText
+            CryptoContext context, Path filePath, int chunkNumber, int chunkCount, byte[] cipherText,
+            byte[] initializationVector
     ) {
-        return context.decryptAsync(cipherText).thenAccept(decrypted -> {
+        return context.decryptAsync(cipherText, initializationVector).thenAccept(decrypted -> {
             boolean last = chunkNumber == chunkCount - 1;
             if (decrypted.length > CHUNK_SIZE_BYTES || (!last && decrypted.length != CHUNK_SIZE_BYTES)
                     || (decrypted.length == 0 && chunkCount != 1)) {

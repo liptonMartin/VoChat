@@ -7,9 +7,10 @@ public record SendMessageBody(
         byte[] accumulationHash,
         boolean isFile,
         long currentChunk,
-        long chunkCount
+        long chunkCount,
+        byte[] initializationVector
 ) {
-    public SendMessageBody(byte[] message, long createdAt, byte[] accumulationHash) {
-        this(message, "", createdAt, accumulationHash, false, 1, 1);
+    public SendMessageBody(byte[] message, long createdAt, byte[] accumulationHash, byte[] initializationVector) {
+        this(message, "", createdAt, accumulationHash, false, 1, 1, initializationVector);
     }
 }

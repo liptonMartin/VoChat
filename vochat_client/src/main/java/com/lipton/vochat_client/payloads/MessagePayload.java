@@ -12,5 +12,6 @@ public record MessagePayload(
         byte[] accumulationHash,
         boolean isFile,
         int currentChunk,
-        int chunkCount
+        int chunkCount,
+        byte[] initializationVector
 ) implements WsPayload {}
