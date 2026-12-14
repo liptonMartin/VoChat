@@ -22,7 +22,7 @@
         <Label text="Активные чаты"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="openChatButton" text="Открыть чат"/>
-        <Button fx:id="deleteChatButton" text="Удалить чат"/>
+        <Button fx:id="deleteChatButton" text="Удалить чат" onAction="#deleteChat"/>
     </HBox>
     <ListView fx:id="chatList" accessibleText="Активные чаты" prefHeight="150" VBox.vgrow="ALWAYS"/>
     <HBox alignment="CENTER_LEFT" spacing="10">

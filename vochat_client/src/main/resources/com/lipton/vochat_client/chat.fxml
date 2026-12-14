@@ -15,7 +15,7 @@
                 <Button fx:id="refreshPresenceButton" text="Обновить статус" onAction="#refreshPresence"/>
             </HBox>
         </VBox>
-        <Button text="Удалить чат"/>
+        <Button fx:id="deleteRoomButton" text="Удалить чат" onAction="#deleteRoom"/>
     </HBox>
     <Label fx:id="cryptoDetailsLabel" wrapText="true" visible="false"/>
     <Label fx:id="chatInfoLabel" wrapText="true"/>

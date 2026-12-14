@@ -17,6 +17,7 @@ import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
 import com.lipton.vochat_client.payloads.AcceptRoomPayload;
+import com.lipton.vochat_client.payloads.DeleteRoomPayload;
 import com.lipton.vochat_client.payloads.MessagePayload;
 import com.lipton.vochat_client.payloads.UserOfflinePayload;
 import com.lipton.vochat_client.payloads.UserOnlinePayload;
@@ -79,6 +80,9 @@ public class ChatController {
     private final UUID roomId;
     private final String peerUsername;
     private volatile boolean active = true;
+
+    @FXML
+    private Button deleteRoomButton;
     private UUID peerId;
     private Boolean peerOnline;
     private long presenceRevision;
@@ -162,11 +166,11 @@ public class ChatController {
         incomingFilesPane.managedProperty().bind(incomingFilesPane.visibleProperty());
         outgoingFilesPane.managedProperty().bind(outgoingFilesPane.visibleProperty());
 
+        subscribeToWs();
         processOpenChat()
                 .thenRunAsync(this::loadLocalKey)
                 .thenRun(() -> Platform.runLater(() -> {
                     if (active) {
-                        subscribeToWs();
                         refreshPresenceButton.setDisable(false);
                         chatInfoLabel.setText(cryptoContext == null ? "Ожидаем обмен ключами" : "");
                         updateComposer();
@@ -179,7 +183,6 @@ public class ChatController {
                         }
                         refreshPresenceButton.setDisable(false);
                         if (error.getCause() instanceof PartnerNotAcceptRoom) {
-                            subscribeToWs();
                             chatInfoLabel.setText("Собеседник ещё не принял приглашение");
                         } else {
                             log.warn("Failed to open room {}", roomId, error);
@@ -200,8 +203,38 @@ public class ChatController {
         application.refreshPage(application.loadHomeView());
     }
 
+    @FXML
+    private void deleteRoom() {
+        deleteRoomButton.setDisable(true);
+        client.deleteRoomAsync(application.getToken(), roomId).whenComplete((_, error) -> Platform.runLater(() -> {
+            if (error != null) {
+                if (active) {
+                    deleteRoomButton.setDisable(false);
+                    chatInfoLabel.setText("Не удалось удалить чат.");
+                }
+                return;
+            }
+            showRoomDeleted(true);
+        }));
+    }
+
+    private void showRoomDeleted(boolean deletedByMe) {
+        if (!active) {
+            return;
+        }
+        active = false;
+        application.unsubscribeToWs(roomId.toString());
+        chatInfoLabel.setText(deletedByMe ? "Вы удалили комнату" : "Другой пользователь удалил комнату");
+        incomingFilesPane.setVisible(false);
+        outgoingFilesPane.setVisible(false);
+        refreshPresenceButton.setDisable(true);
+        deleteRoomButton.setDisable(true);
+        updateComposer();
+    }
+
     private void updateComposer() {
-        boolean ready = cryptoContext != null || !Boolean.TRUE.equals(peerOnline) || checkingPresence || pendingMessage != null;
+        boolean ready = active && (cryptoContext != null || !Boolean.TRUE.equals(peerOnline)
+                || checkingPresence || pendingMessage != null);
         sendMessageButton.setDisable(!ready);
         attachFileButton.setDisable(!ready);
         messageField.setDisable(!ready);
@@ -401,7 +434,9 @@ public class ChatController {
                 .thenComposeAsync(_ -> chatHandle.loadChat(roomId))
                 .thenAcceptAsync((chatMessages) -> {
                     Platform.runLater(() -> {
-                        chatMessages.forEach(this::addMessage);
+                        if (active) {
+                            chatMessages.forEach(this::addMessage);
+                        }
                     });
                 });
     }
@@ -437,6 +472,13 @@ public class ChatController {
             }
             try {
                 var wsMessage = mapper.readValue(message, WsMessage.class);
+                if (wsMessage.payload() instanceof DeleteRoomPayload payload) {
+                    if (roomId.equals(payload.roomId())) {
+                        boolean deletedByMe = payload.deletedBy().equals(application.getUserId());
+                        Platform.runLater(() -> showRoomDeleted(deletedByMe));
+                    }
+                    return;
+                }
                 switch (wsMessage.payload()) {
                     case MessagePayload payload -> processMessage(payload);
                     case AcceptRoomPayload(UUID id, String powPartnerNumber, String mod) ->
@@ -447,7 +489,11 @@ public class ChatController {
                 }
             } catch (JsonProcessingException e) {
                 log.error("Failed to parse server ws response: {}", e.getMessage());
-                Platform.runLater(() -> chatInfoLabel.setText("Internal server error: " + e.getMessage()));
+                Platform.runLater(() -> {
+                    if (active) {
+                        chatInfoLabel.setText("Internal server error: " + e.getMessage());
+                    }
+                });
             }
         });
     }
@@ -660,6 +706,9 @@ public class ChatController {
             chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, payload.senderUsername(), payload.createdAt());
 
             Platform.runLater(() -> {
+                if (!active) {
+                    return;
+                }
                 addTextMessage(convertToPrettyMessage(decryptedMessage, payload.senderUsername(), payload.createdAt()));
                 log.info("ws[{}]: displayed {} MESSAGE, createdAt={}",
                         roomId, direction, payload.createdAt());
@@ -680,8 +729,10 @@ public class ChatController {
             initializeConfig(algorithm, key);
             initializeCryptoContext(encryptMode, paddingMode);
             Platform.runLater(() -> {
-                chatInfoLabel.setText("");
-                updateComposer();
+                if (active) {
+                    chatInfoLabel.setText("");
+                    updateComposer();
+                }
             });
         } catch (SQLException | OperationNotSupportedException e) {
             log.error("Failed to process partner accept room: {}", e.getMessage());

@@ -146,6 +146,16 @@ public class VoChatClient {
         return postContactAsync(jwtToken, "/delete", new DeleteContactBody(userId));
     }
 
+    public CompletableFuture<Void> deleteRoomAsync(String jwtToken, UUID roomId) {
+        var request = HttpRequest.newBuilder()
+                .uri(URI.create(url + "/chat?roomId=" + roomId))
+                .header("Authorization", "Bearer " + jwtToken)
+                .timeout(defaultTimeout)
+                .DELETE()
+                .build();
+        return sendRequest(request).thenAccept(_ -> {});
+    }
+
     public CompletableFuture<RoomDto> getRoomAsync(String jwtToken, UUID roomId) {
         var url = this.url + "/chat?roomId=" + roomId;
         var request = createGetAuthRequest(url, jwtToken);

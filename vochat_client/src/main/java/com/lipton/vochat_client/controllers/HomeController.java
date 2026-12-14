@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.dto.RoomDto;
+import com.lipton.vochat_client.payloads.DeleteRoomPayload;
 import com.lipton.vochat_client.payloads.NewRoomPayload;
 import com.lipton.vochat_client.payloads.UserOfflinePayload;
 import com.lipton.vochat_client.payloads.UserOnlinePayload;
 import com.lipton.vochat_client.payloads.WsMessage;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
@@ -38,6 +40,8 @@ public class HomeController {
     private final Map<UUID, Boolean> peerPresence = new HashMap<>();
     private final Set<UUID> presenceEventsSinceRefresh = new HashSet<>();
     private final Map<UUID, RoomEntry> incomingInvitations = new HashMap<>();
+    private final Set<UUID> deletedRooms = new HashSet<>();
+    private final SimpleBooleanProperty deletingChat = new SimpleBooleanProperty();
     private boolean active = true;
 
     public HomeController(Application application) {
@@ -73,7 +77,8 @@ public class HomeController {
     private void initialize() {
         accountLabel.setText("Вы вошли как @" + application.getUsername());
         configureRoomList(chatList, openChatButton);
-        deleteChatButton.disableProperty().bind(chatList.getSelectionModel().selectedItemProperty().isNull());
+        deleteChatButton.disableProperty().bind(
+                chatList.getSelectionModel().selectedItemProperty().isNull().or(deletingChat));
         configureRoomList(newChatList, openInvitationButton);
         chatList.setPlaceholder(new Label("Активных чатов пока нет"));
         newChatList.setPlaceholder(new Label("Приглашений пока нет"));
@@ -128,6 +133,28 @@ public class HomeController {
     }
 
     @FXML
+    private void deleteChat() {
+        var room = chatList.getSelectionModel().getSelectedItem();
+        if (room == null || deletingChat.get()) {
+            return;
+        }
+        deletingChat.set(true);
+        errorLabel.setText("");
+        client.deleteRoomAsync(application.getToken(), room.roomId()).whenComplete((_, error) -> Platform.runLater(() -> {
+            if (!active) {
+                return;
+            }
+            deletingChat.set(false);
+            if (error == null) {
+                removeRoom(room.roomId());
+            } else if (!deletedRooms.contains(room.roomId())) {
+                log.warn("Failed to delete room {}", room.roomId(), error);
+                errorLabel.setText("Не удалось удалить чат.");
+            }
+        }));
+    }
+
+    @FXML
     private void fetchRooms() {
         presenceEventsSinceRefresh.clear();
         refreshButton.setDisable(true);
@@ -162,7 +189,7 @@ public class HomeController {
                 return;
             }
             var userId = application.getUserId();
-            var entries = rooms.stream().map(room -> {
+            var entries = rooms.stream().filter(room -> !deletedRooms.contains(room.roomId())).map(room -> {
                 UUID peerId = room.peerId(userId);
                 if (!presenceEventsSinceRefresh.contains(peerId)) {
                     peerPresence.put(peerId, room.peerOnline(userId));
@@ -194,6 +221,8 @@ public class HomeController {
                     var invitation = new RoomEntry(payload.roomId(), payload.creatorId(), false);
                     incomingInvitations.put(invitation.roomId(), invitation);
                     addInvitation(invitation);
+                } else if (wsMessage.payload() instanceof DeleteRoomPayload payload) {
+                    removeRoom(payload.roomId());
                 } else if (wsMessage.payload() instanceof UserOfflinePayload payload) {
                     updatePeerPresence(payload.userId(), false);
                 } else if (wsMessage.payload() instanceof UserOnlinePayload payload) {
@@ -203,6 +232,13 @@ public class HomeController {
                 log.warn("Failed to read WebSocket event on home screen", e);
             }
         });
+    }
+
+    private void removeRoom(UUID roomId) {
+        deletedRooms.add(roomId);
+        incomingInvitations.remove(roomId);
+        chatList.getItems().removeIf(room -> room.roomId().equals(roomId));
+        newChatList.getItems().removeIf(room -> room.roomId().equals(roomId));
     }
 
     private void updatePeerPresence(UUID peerId, boolean online) {
