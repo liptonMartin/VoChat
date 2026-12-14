@@ -1,0 +1,112 @@
+<mxfile host="Electron" pages="2">
+  <diagram name="RC6 — Шифрование" id="RC60">
+    <mxGraphModel dx="1294" dy="1110" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="540" pageHeight="658" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="b0" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="Открытый блок, 128 бит" vertex="1">
+          <mxGeometry height="40" width="300" x="70" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="B = B + S[0]       D = D + S[1]" vertex="1">
+          <mxGeometry height="40" width="300" x="70" y="106" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="t = (B * (2 * B + 1)) &lt;&lt; 5&#xa;u = (D * (2 * D + 1)) &lt;&lt; 5" vertex="1">
+          <mxGeometry height="54" width="300" x="70" y="208" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="A = ((A ^ t) &lt;&lt; u) + S[2*i]&#xa;C = ((C ^ u) &lt;&lt; t) + S[2*i + 1]" vertex="1">
+          <mxGeometry height="54" width="300" x="70" y="298" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="(A, B, C, D) = (B, C, D, A)" vertex="1">
+          <mxGeometry height="40" width="300" x="70" y="388" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="A = A + S[42]       C = C + S[43]" vertex="1">
+          <mxGeometry height="40" width="300" x="70" y="494" as="geometry" />
+        </mxCell>
+        <mxCell id="b6" parent="1" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;" value="Шифротекст, 128 бит" vertex="1">
+          <mxGeometry height="40" width="300" x="70" y="570" as="geometry" />
+        </mxCell>
+        <mxCell id="e0-1" edge="1" parent="1" source="b0" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="b1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1-2" edge="1" parent="1" source="b1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="b2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2-3" edge="1" parent="1" source="b2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="b3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3-4" edge="1" parent="1" source="b3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="b4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4-5" edge="1" parent="1" source="b4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="b5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5-6" edge="1" parent="1" source="b5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="b6" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4-2" edge="1" parent="1" source="b4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="b2" value="20">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="408" />
+              <mxPoint x="450" y="235" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="RC6 — Дешифрование" id="RC61">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="540" pageHeight="658" arrows="1" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="b0" parent="1" vertex="1" value="Шифротекст, 128 бит" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="30" width="300" height="40" />
+        </mxCell>
+        <mxCell id="b1" parent="1" vertex="1" value="A = A - S[42]       C = C - S[43]" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="106" width="300" height="40" />
+        </mxCell>
+        <mxCell id="b2" parent="1" vertex="1" value="(A, B, C, D) = (D, A, B, C)" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="208" width="300" height="40" />
+        </mxCell>
+        <mxCell id="b3" parent="1" vertex="1" value="t = (B * (2 * B + 1)) &lt;&lt; 5&#xa;u = (D * (2 * D + 1)) &lt;&lt; 5" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="284" width="300" height="54" />
+        </mxCell>
+        <mxCell id="b4" parent="1" vertex="1" value="A = ((A - S[2*i]) &gt;&gt; u) ^ t&#xa;C = ((C - S[2*i + 1]) &gt;&gt; t) ^ u" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="374" width="300" height="54" />
+        </mxCell>
+        <mxCell id="b5" parent="1" vertex="1" value="B = B - S[0]       D = D - S[1]" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="494" width="300" height="40" />
+        </mxCell>
+        <mxCell id="b6" parent="1" vertex="1" value="Открытый блок, 128 бит" style="rounded=0;strokeColor=#777777;fillColor=#EEEEEE;whiteSpace=wrap;html=0;fontSize=14;fontColor=#222222;">
+          <mxGeometry as="geometry" x="70" y="570" width="300" height="40" />
+        </mxCell>
+        <mxCell id="e0-1" parent="1" edge="1" source="b0" target="b1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e1-2" parent="1" edge="1" source="b1" target="b2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e2-3" parent="1" edge="1" source="b2" target="b3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e3-4" parent="1" edge="1" source="b3" target="b4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4-5" parent="1" edge="1" source="b4" target="b5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5-6" parent="1" edge="1" source="b5" target="b6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4-2" parent="1" edge="1" source="b4" target="b2" value="20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#777777;strokeWidth=1.25;endArrow=blockThin;endFill=1;endSize=7;fontSize=13;fontColor=#222222;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="450" y="401" />
+              <mxPoint x="450" y="228" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
