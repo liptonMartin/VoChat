@@ -78,6 +78,16 @@ public class ChatController {
         return ResponseEntity.status(HttpStatus.OK).body(roomsDto);
     }
 
+    @DeleteMapping
+    public ResponseEntity<Void> deleteRoom(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID roomId) {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        chatHandle.deleteRoom(UUID.fromString(userId), roomId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/send")
     public ResponseEntity<Void> sendMessage(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SendMessageBody body, @Valid @RequestParam UUID roomId

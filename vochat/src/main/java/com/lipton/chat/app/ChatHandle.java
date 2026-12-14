@@ -8,6 +8,7 @@ import com.lipton.chat.models.EncryptMode;
 import com.lipton.chat.models.PaddingMode;
 import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.payloads.AcceptRoomPayload;
+import com.lipton.chat.payloads.DeleteRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
 import com.lipton.chat.payloads.UserOfflinePayload;
@@ -134,6 +135,28 @@ public class ChatHandle {
         return roomDto;
     }
 
+    @Transactional
+    public void deleteRoom(UUID userId, UUID roomId) {
+        var room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
+
+        if (!userId.equals(room.getCreatorId()) && !userId.equals(room.getPartnerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not a member of this room");
+        }
+        if (roomRepository.deleteRoom(roomId) == 0) {
+            return;
+        }
+
+        var message = new WsMessage(new DeleteRoomPayload(roomId, userId));
+        for (var participantId : List.of(room.getCreatorId(), room.getPartnerId())) {
+            try {
+                wsChatHandler.sendMessage(participantId, message);
+            } catch (IOException e) {
+                log.warn("Failed to send DELETE_ROOM for room {} to {}", roomId, participantId, e);
+            }
+        }
+    }
+
     public List<RoomDto> fetchAcceptedRooms(UUID userId) {
         log.info("[{}] Starting get accepted rooms", userId);
 
@@ -198,9 +221,10 @@ public class ChatHandle {
     ) throws IOException {
         log.info("Sending message to room {}", roomId);
 
-        var roomEntity = roomRepository
-                .findById(roomId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
+        var roomEntity = roomRepository.findById(roomId).orElse(null);
+        if (roomEntity == null) {
+            return;
+        }
         var creatorId = roomEntity.getCreatorId();
         var partnerId = roomEntity.getPartnerId();
 
