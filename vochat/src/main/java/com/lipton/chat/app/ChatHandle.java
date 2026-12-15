@@ -8,6 +8,7 @@ import com.lipton.chat.models.EncryptMode;
 import com.lipton.chat.models.PaddingMode;
 import com.lipton.chat.models.RoomDto;
 import com.lipton.chat.payloads.AcceptRoomPayload;
+import com.lipton.chat.payloads.CancelSendingFilePayload;
 import com.lipton.chat.payloads.DeleteRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
@@ -254,6 +255,23 @@ public class ChatHandle {
             if (!isFile || !senderId.equals(partnerId)) {
                 wsChatHandler.sendMessage(partnerId, wsMessage);
             }
+        }
+    }
+
+    public void cancelFileSending(UUID userId, UUID roomId, byte[] accumulationHash) {
+        var room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room does not exist"));
+
+        if (!userId.equals(room.getCreatorId()) && !userId.equals(room.getPartnerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not a member of this room");
+        }
+
+        var recipientId = userId.equals(room.getCreatorId()) ? room.getPartnerId() : room.getCreatorId();
+        var message = new WsMessage(new CancelSendingFilePayload(roomId, accumulationHash));
+        try {
+            wsChatHandler.sendMessage(recipientId, message);
+        } catch (IOException e) {
+            log.warn("Failed to send CANCEL_SENDING_FILE for room {} to {}", roomId, recipientId, e);
         }
     }
 

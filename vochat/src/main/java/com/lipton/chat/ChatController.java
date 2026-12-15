@@ -112,6 +112,20 @@ public class ChatController {
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
+    @PostMapping("/send/cancel")
+    public ResponseEntity<Void> cancelFileSending(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CancelSendingFileBody body,
+            @Valid @RequestParam UUID roomId
+    ) {
+        var userId = Optional
+                .ofNullable(jwt.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jwt subject is missing"));
+
+        chatHandle.cancelFileSending(UUID.fromString(userId), roomId, body.accumulationHash());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     public ResponseEntity<RoomDto> getRoom(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestParam UUID roomId
