@@ -128,6 +128,21 @@ public class VoChatClient {
         return sendRequest(request).thenAccept(_ -> {});
     }
 
+    public CompletableFuture<Void> cancelFileSendingAsync(
+            String jwtToken, UUID roomId, byte[] accumulationHash
+    ) {
+        try {
+            var url = this.url + "/chat/send/cancel?roomId=" + roomId.toString();
+            var rawBody = new CancelSendingFileBody(accumulationHash);
+            var json = objectMapper.writeValueAsString(rawBody);
+            var body = HttpRequest.BodyPublishers.ofString(json);
+            var request = createPostAuthRequest(jwtToken, url, body);
+            return sendRequest(request).thenAccept(_ -> {});
+        } catch (JsonProcessingException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
     public CompletableFuture<List<UserDto>> getUsersAsync(String jwtToken) {
         var url = this.url + "/users";
         var request = createGetAuthRequest(url, jwtToken);

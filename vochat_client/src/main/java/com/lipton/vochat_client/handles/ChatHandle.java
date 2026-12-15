@@ -215,11 +215,10 @@ public class ChatHandle {
 
     public CompletableFuture<Void> sendFileAsync(
             String token, CryptoContext context, File file, UUID roomId, long createdAt,
-            BiConsumer<Long, Long> progress
+            byte[] accumulationHash, AtomicBoolean cancelled, BiConsumer<Long, Long> progress
     ) {
-        var accumulationHash = createAccumulationHash(file.getName(), createdAt, roomId);
         return CompletableFuture.runAsync(() ->
-                safeProcessFileByChunks(token, context, file, roomId, createdAt, accumulationHash, progress));
+                safeProcessFileByChunks(token, context, file, roomId, createdAt, accumulationHash, cancelled, progress));
     }
 
     private void safeProcessFileByChunks(
@@ -229,13 +228,14 @@ public class ChatHandle {
             UUID roomId,
             long createdAt,
             byte[] accumulationHash,
+            AtomicBoolean cancelled,
             BiConsumer<Long, Long> progress
     ) {
         try (
                 var executor = Executors.newFixedThreadPool(THREAD_COUNT);
                 var channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
         ) {
-            processFileByChunks(token, context, roomId, createdAt, accumulationHash, file.getName(), executor, channel, progress);
+            processFileByChunks(token, context, roomId, createdAt, accumulationHash, file.getName(), executor, channel, cancelled, progress);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new CompletionException(e);
@@ -247,7 +247,8 @@ public class ChatHandle {
 
     private void processFileByChunks(
             String token, CryptoContext context, UUID roomId, long createdAt, byte[] accumulationHash,
-            String filename, ExecutorService executor, FileChannel channel, BiConsumer<Long, Long> progress
+            String filename, ExecutorService executor, FileChannel channel, AtomicBoolean cancelled,
+            BiConsumer<Long, Long> progress
     ) throws ExecutionException, InterruptedException, IOException {
         var chunkNumberAtomic = new AtomicLong(0);
         var fileSize = channel.size();
@@ -262,7 +263,7 @@ public class ChatHandle {
             var reader = CompletableFuture.runAsync(() -> {
                 var buffer = ByteBuffer.allocate(CHUNK_SIZE_BYTES);
 
-                while (!failed.get()) {
+                while (!failed.get() && !cancelled.get()) {
                     var chunkNumber = chunkNumberAtomic.getAndAdd(1);
                     if (chunkNumber >= chunkCount)
                         break;
@@ -518,7 +519,7 @@ public class ChatHandle {
         }
     }
 
-    private byte[] createAccumulationHash(String name, long createdAt, UUID roomId) {
+    public byte[] createAccumulationHash(String name, long createdAt, UUID roomId) {
         return Hashing.murmur3_128()
                 .newHasher()
                 .putUnencodedChars(name)

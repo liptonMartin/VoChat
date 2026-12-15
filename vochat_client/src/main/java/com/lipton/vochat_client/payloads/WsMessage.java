@@ -11,7 +11,8 @@ public record WsMessage(
                 @JsonSubTypes.Type(value = AcceptRoomPayload.class, name = "ACCEPT_ROOM"),
                 @JsonSubTypes.Type(value = DeleteRoomPayload.class, name = "DELETE_ROOM"),
                 @JsonSubTypes.Type(value = UserOfflinePayload.class, name = "USER_OFFLINE"),
-                @JsonSubTypes.Type(value = UserOnlinePayload.class, name = "USER_ONLINE")
+                @JsonSubTypes.Type(value = UserOnlinePayload.class, name = "USER_ONLINE"),
+                @JsonSubTypes.Type(value = CancelSendingFilePayload.class, name = "CANCEL_SENDING_FILE")
         }) WsPayload payload
 ) {
 }

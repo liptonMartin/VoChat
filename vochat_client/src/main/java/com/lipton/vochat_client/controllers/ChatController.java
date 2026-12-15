@@ -17,6 +17,7 @@ import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
 import com.lipton.vochat_client.models.ChatMessage;
 import com.lipton.vochat_client.payloads.AcceptRoomPayload;
+import com.lipton.vochat_client.payloads.CancelSendingFilePayload;
 import com.lipton.vochat_client.payloads.DeleteRoomPayload;
 import com.lipton.vochat_client.payloads.MessagePayload;
 import com.lipton.vochat_client.payloads.UserOfflinePayload;
@@ -59,6 +60,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 public class ChatController {
@@ -72,6 +74,7 @@ public class ChatController {
     private final Map<String, Integer> downloadTotals = new HashMap<>();
     private final Map<String, Integer> downloadWritten = new HashMap<>();
     private final Map<String, Set<Integer>> downloadChunks = new HashMap<>();
+    private final Set<String> cancelledDownloads = new HashSet<>();
 
     private final Application application;
     private final VoChatClient client;
@@ -329,25 +332,58 @@ public class ChatController {
 
     private void sendFile(File file) {
         var createdAt = Instant.now().toEpochMilli();
+        var accumulationHash = chatHandle.createAccumulationHash(file.getName(), createdAt, roomId);
+        var cancelled = new AtomicBoolean(false);
         var sent = new SimpleLongProperty();
-        var row = addTransferRow(outgoingFilesPane, outgoingFileRows, file.getName() + " · Подготовка…");
+        var label = new Label(file.getName() + " · Подготовка…");
+        label.setWrapText(true);
+        var cancelButton = new Button("Отмена");
+        var row = new HBox(8, label, cancelButton);
+        outgoingFileRows.getChildren().add(row);
+        outgoingFilesPane.setVisible(true);
+        cancelButton.setOnAction(_ -> {
+            cancelled.set(true);
+            cancelButton.setDisable(true);
+            label.setText(file.getName() + " · Отмена…");
+            client.cancelFileSendingAsync(application.getToken(), roomId, accumulationHash)
+                    .whenComplete((_, error) -> Platform.runLater(() -> {
+                        if (!active) {
+                            return;
+                        }
+                        if (error != null) {
+                            log.warn("Failed to cancel file sending in room {}", roomId, error);
+                            chatInfoLabel.setText("Не удалось отменить отправку файла.");
+                        }
+                        removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
+                    }));
+        });
         chatHandle
                 .sendFileAsync(application.getToken(), cryptoContext, file, roomId, createdAt,
+                        accumulationHash, cancelled,
                         (count, total) -> Platform.runLater(() -> {
-                            if (count >= sent.get()) {
+                            if (!cancelled.get() && count >= sent.get()) {
                                 sent.set(count);
-                                row.setText(file.getName() + " · " + count + " / " + total);
+                                label.setText(file.getName() + " · " + count + " / " + total);
                             }
                         }))
                 .whenComplete((_, error) ->
                 {
+                    if (cancelled.get()) {
+                        Platform.runLater(() -> {
+                            if (!active) {
+                                return;
+                            }
+                            removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
+                        });
+                        return;
+                    }
                     if (error != null) {
                         Platform.runLater(() -> {
                             if (!active) {
                                 return;
                             }
                             log.warn("Failed to send file in room {}", roomId, error);
-                            row.setText(row.getText() + " · Ошибка отправки");
+                            label.setText(label.getText() + " · Ошибка отправки");
                         });
                         return;
                     }
@@ -487,6 +523,8 @@ public class ChatController {
                 }
                 switch (wsMessage.payload()) {
                     case MessagePayload payload -> processMessage(payload);
+                    case CancelSendingFilePayload payload ->
+                            Platform.runLater(() -> processCancelSendingFile(payload));
                     case AcceptRoomPayload(UUID id, String powPartnerNumber, String mod) ->
                             processAcceptRoomPayload(id, powPartnerNumber, mod);
                     case UserOfflinePayload payload -> onPeerPresence(payload.userId(), false);
@@ -529,6 +567,9 @@ public class ChatController {
             return;
         }
         var id = HexFormat.of().formatHex(payload.accumulationHash());
+        if (cancelledDownloads.contains(id)) {
+            return;
+        }
         var filename = payload.filename();
         if (filename == null || filename.isBlank() || filename.equals(".") || filename.equals("..")
                 || filename.contains("/") || filename.contains("\\") || filename.contains(":")) {
@@ -588,6 +629,29 @@ public class ChatController {
                 }));
     }
 
+    private void processCancelSendingFile(CancelSendingFilePayload payload) {
+        if (!active || !roomId.equals(payload.roomId()) || payload.accumulationHash() == null) {
+            return;
+        }
+        var id = HexFormat.of().formatHex(payload.accumulationHash());
+        cancelledDownloads.add(id);
+        var file = downloadPaths.remove(id);
+        var row = downloadRows.remove(id);
+        downloadTotals.remove(id);
+        downloadWritten.remove(id);
+        downloadChunks.remove(id);
+        if (row != null) {
+            removeTransferRow(incomingFilesPane, incomingFileRows, row);
+        }
+        if (file != null) {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException e) {
+                log.warn("Failed to delete cancelled download in room {}", roomId, e);
+            }
+        }
+    }
+
     private Path createDownloadFile(String filename) throws IOException {
         var directory = Files.createDirectories(Path.of(System.getProperty("user.home"), "Downloads", "VoChat"));
         return createUniqueFile(filename, directory);
@@ -617,7 +681,7 @@ public class ChatController {
         return row;
     }
 
-    private void removeTransferRow(TitledPane pane, VBox rows, Label row) {
+    private void removeTransferRow(TitledPane pane, VBox rows, Node row) {
         rows.getChildren().remove(row);
         pane.setVisible(!rows.getChildren().isEmpty());
     }
