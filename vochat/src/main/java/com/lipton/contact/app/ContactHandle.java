@@ -6,6 +6,7 @@ import com.lipton.auth.repository.UserRepository;
 import com.lipton.contact.dto.ContactDto;
 import com.lipton.contact.entites.ContactStatus;
 import com.lipton.contact.repository.ContactRepository;
+import com.lipton.ws.app.ChatWebSocketHandler;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ public class ContactHandle {
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
+    private final ChatWebSocketHandler wsHandler;
 
     @Transactional
     public ContactDto inviteUser(UUID inviterId, UUID inviteeId) {
@@ -132,6 +134,10 @@ public class ContactHandle {
     public List<ContactDto> listContact(UUID userId) {
         var contacts = contactRepository.findAllContacts(userId);
         log.info("Loaded the contact list for user {} ({} entries)", userId, contacts.size());
-        return contacts;
+        return contacts.stream().map(contact -> new ContactDto(
+                contact.inviterId(), contact.inviterUsername(), contact.inviteeId(), contact.inviteeUsername(),
+                contact.status(),
+                contact.status() == ContactStatus.ACCEPTED && wsHandler.isUserOnline(contact.peerId(userId))
+        )).toList();
     }
 }

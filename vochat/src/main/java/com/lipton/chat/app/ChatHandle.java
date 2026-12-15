@@ -11,7 +11,6 @@ import com.lipton.chat.payloads.AcceptRoomPayload;
 import com.lipton.chat.payloads.DeleteRoomPayload;
 import com.lipton.chat.payloads.MessagePayload;
 import com.lipton.chat.payloads.NewRoomPayload;
-import com.lipton.chat.payloads.UserOfflinePayload;
 import com.lipton.chat.repository.RoomRepository;
 import com.lipton.rabbit.RabbitMqProducer;
 import com.lipton.rabbit.payloads.RabbitMessagePayload;
@@ -251,16 +250,6 @@ public class ChatHandle {
             var wsMessage = new WsMessage(payload);
             wsChatHandler.sendMessage(creatorId, wsMessage);
             wsChatHandler.sendMessage(partnerId, wsMessage);
-        } else if (isOnlineCreator) {
-            var payload = new UserOfflinePayload(partnerId);
-            var wsMessage = new WsMessage(payload);
-            wsChatHandler.sendMessage(creatorId, wsMessage);
-        } else if (isOnlinePartner) {
-            var payload = new UserOfflinePayload(creatorId);
-            var wsMessage = new WsMessage(payload);
-            wsChatHandler.sendMessage(partnerId, wsMessage);
-        } else {
-            log.info("Any one from chat {} leave from line", roomId);
         }
     }
 

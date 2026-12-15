@@ -1,6 +1,10 @@
 package com.lipton.ws.app;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lipton.chat.payloads.UserOfflinePayload;
+import com.lipton.chat.payloads.UserOnlinePayload;
+import com.lipton.contact.entites.ContactStatus;
+import com.lipton.contact.repository.ContactRepository;
 import com.lipton.ws.models.WsMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +21,6 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import java.io.IOException;
 import java.security.Principal;
 import java.time.Clock;
-import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -27,6 +30,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final Clock clock;
     private final SessionRegistry registry;
     private final ObjectMapper mapper;
+    private final ContactRepository contactRepository;
 
     public boolean isUserOnline(UUID userId) {
         return registry.isExist(userId);
@@ -49,7 +53,8 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
         var token = getToken(session.getPrincipal());
         if (isExpiredToken(token, session.getId())) {
-            registry.removeAndCloseSession(userId, CloseStatus.POLICY_VIOLATION);
+            userDisconnected(userId, session);
+            safeCloseSession(session, CloseStatus.POLICY_VIOLATION);
             log.warn("[user: {}] Failed to send message to web socket, because user has expired token, the user will remove from registry", userId);
             return;
         }
@@ -74,11 +79,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        // TODO: дернуть ContactHandler , чтобы он отправим всем контактам оповещение, что пользователь онлайн
         registry.add(userId, session);
-
+        notifyContacts(userId, new WsMessage(new UserOnlinePayload(userId)));
         log.info("[{}] Connected user {}", session.getId(), principal.getName());
-        session.sendMessage(new TextMessage("connection established"));
     }
 
     @Override
@@ -90,8 +93,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, @NonNull CloseStatus status) {
         var principal = session.getPrincipal();
         var userId = getUserId(principal, session.getId());
-        // TODO: дернуть ContactHandler , чтобы он отправим всем контактам оповещение, что пользователь оффлайн
-        registry.removeAndCloseSession(userId, status);
+        userDisconnected(userId, session);
         log.info("[{}] Closed session, status: {}", session.getId(), status);
     }
 
@@ -100,10 +102,39 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         log.error("[{}] Websocket transport error: {}", session.getId(), exception.getMessage());
         var principal = session.getPrincipal();
         var userId = getUserId(principal, session.getId());
-        // TODO: дернуть ContactHandler , чтобы он отправим всем контактам оповещение, что пользователь оффлайн
-        registry.removeAndCloseSession(userId, CloseStatus.NO_CLOSE_FRAME);
-        log.info("[{}] The session was closed by handle transport error", session.getId());
+        userDisconnected(userId, session);
+        safeCloseSession(session, CloseStatus.SERVER_ERROR);
+    }
 
+    public void logout(UUID userId, Jwt jwt) {
+        var session = registry.get(userId);
+        if (session != null && session.getPrincipal() instanceof JwtAuthenticationToken socketAuth
+                && jwt.getTokenValue().equals(socketAuth.getToken().getTokenValue())) {
+            userDisconnected(userId, session);
+        }
+    }
+
+    private void userDisconnected(UUID userId, WebSocketSession session) {
+        if (userId != null && registry.remove(userId, session)) {
+            notifyContacts(userId, new WsMessage(new UserOfflinePayload(userId)));
+        }
+    }
+
+    private void notifyContacts(UUID userId, WsMessage message) {
+        for (var contact : contactRepository.findAllContacts(userId)) {
+            if (contact.status() != ContactStatus.ACCEPTED) {
+                continue;
+            }
+
+            var peerId = contact.peerId(userId);
+            if (isUserOnline(peerId)) {
+                try {
+                    sendMessage(peerId, message);
+                } catch (IOException e) {
+                    log.warn("Failed to send presence update to {}", peerId, e);
+                }
+            }
+        }
     }
 
     private UUID getUserId(Principal principal, String sessionId) {
