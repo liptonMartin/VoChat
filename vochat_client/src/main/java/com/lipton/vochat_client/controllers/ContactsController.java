@@ -1,21 +1,28 @@
 package com.lipton.vochat_client.controllers;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.dto.ContactDto;
 import com.lipton.vochat_client.dto.UserDto;
+import com.lipton.vochat_client.payloads.UserOfflinePayload;
+import com.lipton.vochat_client.payloads.UserOnlinePayload;
+import com.lipton.vochat_client.payloads.WsMessage;
 import com.lipton.vochat_client.views.FxmlView;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -24,6 +31,10 @@ import java.util.stream.Collectors;
 
 @Slf4j
 public class ContactsController {
+    private static final String WS_KEY = "contacts_controller_key";
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HashMap<UUID, Boolean> presenceUpdates = new HashMap<>();
     private final Application application;
     private final VoChatClient client;
     private final UUID userId;
@@ -68,16 +79,53 @@ public class ContactsController {
                 incomingList.getSelectionModel().selectedItemProperty().isNull());
         acceptButton.disableProperty().bind(incomingActionUnavailable);
         declineButton.disableProperty().bind(incomingActionUnavailable);
+        application.subscribeToWs(WS_KEY, this::onWsMessage);
         refresh();
+    }
+
+    private void onWsMessage(String message) {
+        try {
+            switch (mapper.readValue(message, WsMessage.class).payload()) {
+                case UserOnlinePayload payload -> updatePresence(payload.userId(), true);
+                case UserOfflinePayload payload -> updatePresence(payload.userId(), false);
+                default -> {}
+            }
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to read WebSocket event on contacts screen", e);
+        }
+    }
+
+    private void updatePresence(UUID peerId, boolean online) {
+        Platform.runLater(() -> {
+            presenceUpdates.put(peerId, online);
+            acceptedList.refresh();
+        });
     }
 
     private void configureList(ListView<ContactDto> list, String placeholder, String suffix) {
         list.setPlaceholder(new Label(placeholder));
         list.setCellFactory(_ -> new ListCell<>() {
+            private final PresenceIndicator presence = new PresenceIndicator();
+
+            {
+                setContentDisplay(ContentDisplay.RIGHT);
+            }
+
             @Override
             protected void updateItem(ContactDto contact, boolean empty) {
                 super.updateItem(contact, empty);
-                setText(empty || contact == null ? null : "@" + contact.peerUsername(userId) + suffix);
+                if (empty || contact == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                setText("@" + contact.peerUsername(userId) + suffix);
+                if (contact.status() == ContactDto.Status.ACCEPTED) {
+                    presence.setOnline(presenceUpdates.getOrDefault(contact.peerId(userId), contact.online()));
+                    setGraphic(presence);
+                } else {
+                    setGraphic(null);
+                }
             }
         });
     }
@@ -88,6 +136,7 @@ public class ContactsController {
     }
 
     private void refreshContacts(String actionMessage) {
+        presenceUpdates.clear();
         busy.set(true);
         listReady.set(false);
         statusLabel.setText("Загрузка контактов…");
@@ -202,6 +251,7 @@ public class ContactsController {
 
     @FXML
     private void back() {
+        application.unsubscribeToWs(WS_KEY);
         application.refreshPage(previousView.get());
     }
 

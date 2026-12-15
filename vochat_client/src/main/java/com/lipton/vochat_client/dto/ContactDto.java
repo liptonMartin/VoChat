@@ -3,7 +3,7 @@ package com.lipton.vochat_client.dto;
 import java.util.UUID;
 
 public record ContactDto(
-        UUID inviterId, String inviterUsername, UUID inviteeId, String inviteeUsername, Status status
+        UUID inviterId, String inviterUsername, UUID inviteeId, String inviteeUsername, Status status, boolean online
 ) {
     public enum Status {
         PENDING,

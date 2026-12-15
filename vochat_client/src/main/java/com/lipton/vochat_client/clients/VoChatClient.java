@@ -45,6 +45,11 @@ public class VoChatClient {
         return genericRequest(request, new TypeReference<>() {});
     }
 
+    public CompletableFuture<Void> logoutAsync(String token) {
+        var request = createPostAuthRequest(token, url + "/auth/logout", HttpRequest.BodyPublishers.noBody());
+        return sendRequest(request).thenAccept(_ -> {});
+    }
+
     public CompletableFuture<LoginResponseDto> loginAsync(
             String username, String password
     ) throws JsonProcessingException {

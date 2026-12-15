@@ -54,6 +54,16 @@ public class Application extends javafx.application.Application {
     }
 
     public void logout() {
+        scene.getRoot().setDisable(true);
+        client.logoutAsync(getToken()).whenComplete((_, error) -> Platform.runLater(() -> {
+            if (error != null) {
+                log.warn("Failed to notify the server about logout", error);
+            }
+            finishLogout();
+        }));
+    }
+
+    private void finishLogout() {
         wsHandle.stop();
         try {
             closeEngine();
