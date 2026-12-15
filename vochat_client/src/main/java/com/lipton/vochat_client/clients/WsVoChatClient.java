@@ -38,13 +38,12 @@ public class WsVoChatClient {
                             buffer.setLength(0);
 
                             if (generation == connectionGeneration) {
-                                log.info("Handle message: {}", message);
+                                log.debug("Handle message");
                                 onMessage.accept(message);
                             }
                         }
 
                         webSocket.request(1);
-                        log.info("Waiting next message");
                         return null;
                     }
 

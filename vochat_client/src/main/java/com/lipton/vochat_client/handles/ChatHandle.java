@@ -28,6 +28,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 
@@ -39,7 +40,7 @@ public class ChatHandle {
     private final Random random = new Random();
     private final int numBits = 512;
 
-    private final int CHUNK_SIZE_BYTES = 128;
+    private final int CHUNK_SIZE_BYTES = 4 * 1024;
     private final int THREAD_COUNT = 8;
 
     public ChatHandle(VoChatClient client, Connection connection) {
@@ -252,16 +253,16 @@ public class ChatHandle {
         var fileSize = channel.size();
         var chunkCount = (long) Math.ceil(fileSize / (double) CHUNK_SIZE_BYTES);
         var sentChunks = new AtomicLong();
+        var failed = new AtomicBoolean(false);
         progress.accept(0L, chunkCount);
 
         List<CompletableFuture<Void>> readers = new ArrayList<>();
-        Queue<CompletableFuture<Void>> futuresEncryption = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < THREAD_COUNT; ++i) {
             var reader = CompletableFuture.runAsync(() -> {
                 var buffer = ByteBuffer.allocate(CHUNK_SIZE_BYTES);
 
-                while (true) {
+                while (!failed.get()) {
                     var chunkNumber = chunkNumberAtomic.getAndAdd(1);
                     if (chunkNumber >= chunkCount)
                         break;
@@ -276,10 +277,12 @@ public class ChatHandle {
                         try {
                             read = channel.read(buffer, offset + buffer.position());
                         } catch (IOException e) {
+                            failed.set(true);
                             log.error("Error while reading file {}", e.getMessage());
                             throw new RuntimeException(e);
                         }
                         if (read == -1) {
+                            failed.set(true);
                             log.error("Unknown error while reading file");
                             throw new RuntimeException();
                         }
@@ -287,29 +290,33 @@ public class ChatHandle {
 
                     buffer.flip();
 
-                    var futureEncrypt = processChunk(
-                            token,
-                            context,
-                            roomId,
-                            createdAt,
-                            buffer,
-                            filename,
-                            accumulationHash,
-                            chunkNumber,
-                            chunkCount
-                    ).thenRun(() -> progress.accept(sentChunks.incrementAndGet(), chunkCount));
-                    futuresEncryption.add(futureEncrypt);
+                    try {
+                        processChunk(
+                                token,
+                                context,
+                                roomId,
+                                createdAt,
+                                buffer,
+                                filename,
+                                accumulationHash,
+                                chunkNumber,
+                                chunkCount
+                        ).thenRun(() -> progress.accept(sentChunks.incrementAndGet(), chunkCount)).get();
+                    } catch (InterruptedException e) {
+                        failed.set(true);
+                        Thread.currentThread().interrupt();
+                        throw new CompletionException(e);
+                    } catch (Exception e) {
+                        failed.set(true);
+                        throw new CompletionException(e);
+                    }
                 }
             }, executor);
 
             readers.add(reader);
         }
 
-        var reading = CompletableFuture.allOf(readers.toArray(CompletableFuture<?>[]::new));
-        var sending = reading.handle((_, error) ->
-                        CompletableFuture.allOf(futuresEncryption.toArray(CompletableFuture<?>[]::new)))
-                .thenCompose(result -> result);
-        CompletableFuture.allOf(reading, sending).get();
+        CompletableFuture.allOf(readers.toArray(CompletableFuture<?>[]::new)).get();
     }
 
     private CompletableFuture<Void> processChunk(

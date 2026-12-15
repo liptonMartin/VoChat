@@ -28,7 +28,7 @@ public class WsHandle {
     public void start(String token) {
         client.connect(token, message -> {
             subscribers.forEach((key, onMessage) -> {
-                log.info("Starting process message for subscriber {}", key);
+                log.debug("Starting process message for subscriber {}", key);
                 onMessage.accept(message);
             });
         });

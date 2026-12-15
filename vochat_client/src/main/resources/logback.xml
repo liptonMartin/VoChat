@@ -27,6 +27,8 @@
 
     </appender>
 
+    <logger name="com.lipton.vochat_client" level="DEBUG"/>
+
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="FILE"/>

@@ -341,20 +341,24 @@ public class ChatController {
                         }))
                 .whenComplete((_, error) ->
                 {
-                    Platform.runLater(() -> {
-                        if (!active) {
-                            return;
-                        }
-                        if (error != null) {
+                    if (error != null) {
+                        Platform.runLater(() -> {
+                            if (!active) {
+                                return;
+                            }
                             log.warn("Failed to send file in room {}", roomId, error);
                             row.setText(row.getText() + " · Ошибка отправки");
+                        });
+                        return;
+                    }
+                    chatHandle.saveFileLocal(roomId, file.toPath(), application.getUsername(), createdAt);
+                    Platform.runLater(() -> {
+                        if (!active) {
                             return;
                         }
                         removeTransferRow(outgoingFilesPane, outgoingFileRows, row);
                         addFileMessage(file.toPath(), application.getUsername(), createdAt);
                     });
-
-                    chatHandle.saveFileLocal(roomId, file.toPath(), application.getUsername(), createdAt);
                 });
     }
 
@@ -502,6 +506,9 @@ public class ChatController {
 
     private void processMessage(MessagePayload payload) {
         if (payload.isFile()) {
+            if (Objects.equals(payload.senderId(), application.getUserId())) {
+                return;
+            }
             Platform.runLater(() -> processFileMessage(payload));
             return;
         }
