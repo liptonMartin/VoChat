@@ -221,7 +221,7 @@ public class ChatHandle {
             int chunkCount,
             byte[] initializationVector
     ) throws IOException {
-        log.info("Sending message to room {}", roomId);
+        log.debug("Sending message to room {}", roomId);
 
         var roomEntity = roomRepository.findById(roomId).orElse(null);
         if (roomEntity == null) {
@@ -232,7 +232,7 @@ public class ChatHandle {
 
         var isOnlineCreator = wsChatHandler.isUserOnline(creatorId);
         var isOnlinePartner = wsChatHandler.isUserOnline(partnerId);
-        log.info("Participants of chat status: is {} online: {}, is {} online: {}", creatorId, isOnlineCreator, partnerId, isOnlinePartner);
+        log.debug("Participants of chat status: is {} online: {}, is {} online: {}", creatorId, isOnlineCreator, partnerId, isOnlinePartner);
         if (isOnlineCreator && isOnlinePartner) {
             var payload = new MessagePayload(
                     roomId,
@@ -248,8 +248,12 @@ public class ChatHandle {
                     initializationVector
             );
             var wsMessage = new WsMessage(payload);
-            wsChatHandler.sendMessage(creatorId, wsMessage);
-            wsChatHandler.sendMessage(partnerId, wsMessage);
+            if (!isFile || !senderId.equals(creatorId)) {
+                wsChatHandler.sendMessage(creatorId, wsMessage);
+            }
+            if (!isFile || !senderId.equals(partnerId)) {
+                wsChatHandler.sendMessage(partnerId, wsMessage);
+            }
         }
     }
 

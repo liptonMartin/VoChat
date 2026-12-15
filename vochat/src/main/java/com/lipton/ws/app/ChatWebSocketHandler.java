@@ -61,7 +61,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
         var message = mapper.writeValueAsString(wsMessage);
         session.sendMessage(new TextMessage(message));
-        log.info("[user: {}] Successfully sent message {} to user", userId, wsMessage);
+        log.debug("[user: {}] Successfully sent message to user", userId);
     }
 
     @Override

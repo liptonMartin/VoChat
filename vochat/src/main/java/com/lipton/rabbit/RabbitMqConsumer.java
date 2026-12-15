@@ -39,7 +39,7 @@ public class RabbitMqConsumer {
                 byte[] initializationVector
         )) {
 
-            log.info("[{}] Handle roomID: {}, senderId: {}", queue, roomId, senderId);
+            log.debug("[{}] Handle roomID: {}, senderId: {}", queue, roomId, senderId);
 
             chatHandle.sendMessage(
                     roomId,
