@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lipton.vochat_client.Application;
 import com.lipton.vochat_client.clients.VoChatClient;
 import com.lipton.vochat_client.dto.RoomDto;
+import com.lipton.vochat_client.payloads.AcceptRoomPayload;
 import com.lipton.vochat_client.payloads.DeleteRoomPayload;
 import com.lipton.vochat_client.payloads.NewRoomPayload;
 import com.lipton.vochat_client.payloads.UserOfflinePayload;
@@ -223,6 +224,8 @@ public class HomeController {
                     addInvitation(invitation);
                 } else if (wsMessage.payload() instanceof DeleteRoomPayload payload) {
                     removeRoom(payload.roomId());
+                } else if (wsMessage.payload() instanceof AcceptRoomPayload) {
+                    fetchRooms();
                 } else if (wsMessage.payload() instanceof UserOfflinePayload payload) {
                     updatePeerPresence(payload.userId(), false);
                 } else if (wsMessage.payload() instanceof UserOnlinePayload payload) {

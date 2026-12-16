@@ -15,6 +15,7 @@ import com.lipton.vochat_client.database.Repository;
 import com.lipton.vochat_client.dto.RoomDto;
 import com.lipton.vochat_client.exceptions.PartnerNotAcceptRoom;
 import com.lipton.vochat_client.handles.ChatHandle;
+import com.lipton.vochat_client.handles.IncomingChatListener;
 import com.lipton.vochat_client.models.ChatMessage;
 import com.lipton.vochat_client.payloads.AcceptRoomPayload;
 import com.lipton.vochat_client.payloads.CancelSendingFilePayload;
@@ -63,18 +64,13 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
-public class ChatController {
+public class ChatController implements IncomingChatListener {
     private final ObjectMapper mapper = new ObjectMapper();
     private Config config;
     private volatile CryptoContext cryptoContext;
     private final PresenceIndicator presence = new PresenceIndicator();
 
-    private final Map<String, Path> downloadPaths = new HashMap<>();
     private final Map<String, Label> downloadRows = new HashMap<>();
-    private final Map<String, Integer> downloadTotals = new HashMap<>();
-    private final Map<String, Integer> downloadWritten = new HashMap<>();
-    private final Map<String, Set<Integer>> downloadChunks = new HashMap<>();
-    private final Set<String> cancelledDownloads = new HashSet<>();
 
     private final Application application;
     private final VoChatClient client;
@@ -170,6 +166,10 @@ public class ChatController {
         outgoingFilesPane.managedProperty().bind(outgoingFilesPane.visibleProperty());
 
         subscribeToWs();
+        var messageHandler = application.getMessageHandler();
+        if (messageHandler != null) {
+            messageHandler.setListener(this);
+        }
         processOpenChat()
                 .thenRunAsync(this::loadLocalKey)
                 .thenRun(() -> Platform.runLater(() -> {
@@ -202,6 +202,10 @@ public class ChatController {
     @FXML
     private void back() {
         active = false;
+        var messageHandler = application.getMessageHandler();
+        if (messageHandler != null) {
+            messageHandler.clearListener(this);
+        }
         application.unsubscribeToWs(roomId.toString());
         application.refreshPage(application.loadHomeView());
     }
@@ -226,6 +230,10 @@ public class ChatController {
             return;
         }
         active = false;
+        var messageHandler = application.getMessageHandler();
+        if (messageHandler != null) {
+            messageHandler.clearListener(this);
+        }
         application.unsubscribeToWs(roomId.toString());
         chatInfoLabel.setText(deletedByMe ? "Вы удалили комнату" : "Другой пользователь удалил комнату");
         incomingFilesPane.setVisible(false);
@@ -522,14 +530,11 @@ public class ChatController {
                     return;
                 }
                 switch (wsMessage.payload()) {
-                    case MessagePayload payload -> processMessage(payload);
-                    case CancelSendingFilePayload payload ->
-                            Platform.runLater(() -> processCancelSendingFile(payload));
                     case AcceptRoomPayload(UUID id, String powPartnerNumber, String mod) ->
                             processAcceptRoomPayload(id, powPartnerNumber, mod);
                     case UserOfflinePayload payload -> onPeerPresence(payload.userId(), false);
                     case UserOnlinePayload payload -> onPeerPresence(payload.userId(), true);
-                    default -> log.info("ws[{}]: skip handle {}", roomId, wsMessage.payload().getClass());
+                    default -> {}
                 }
             } catch (JsonProcessingException e) {
                 log.error("Failed to parse server ws response: {}", e.getMessage());
@@ -542,135 +547,76 @@ public class ChatController {
         });
     }
 
-    private void processMessage(MessagePayload payload) {
-        if (payload.isFile()) {
-            if (Objects.equals(payload.senderId(), application.getUserId())) {
+    @Override
+    public UUID roomId() {
+        return roomId;
+    }
+
+    @Override
+    public void onTextMessage(UUID senderId, String message, String senderUsername, long createdAt) {
+        if (Objects.equals(senderId, application.getUserId())) {
+            Platform.runLater(() -> confirmDelivery(createdAt));
+        }
+        Platform.runLater(() -> {
+            if (!active) {
                 return;
             }
-            Platform.runLater(() -> processFileMessage(payload));
-            return;
-        }
-        processTextMessage(payload);
+            addTextMessage(convertToPrettyMessage(message, senderUsername, createdAt));
+        });
     }
 
-    private void processFileMessage(MessagePayload payload) {
-        var context = cryptoContext;
-        if (!active || !roomId.equals(payload.roomId())
-                || Objects.equals(payload.senderId(), application.getUserId())) {
-            return;
-        }
-        int index = payload.currentChunk();
-        int total = payload.chunkCount();
-        if (context == null || payload.accumulationHash() == null || payload.accumulationHash().length != 16
-                || total <= 0 || index < 0 || index >= total) {
-            log.warn("Invalid file chunk in room {}", roomId);
-            return;
-        }
-        var id = HexFormat.of().formatHex(payload.accumulationHash());
-        if (cancelledDownloads.contains(id)) {
-            return;
-        }
-        var filename = payload.filename();
-        if (filename == null || filename.isBlank() || filename.equals(".") || filename.equals("..")
-                || filename.contains("/") || filename.contains("\\") || filename.contains(":")) {
-            chatInfoLabel.setText("Получено недопустимое имя файла.");
-            return;
-        }
-
-        if (!downloadPaths.containsKey(id)) {
-            String newFilename;
-            try {
-                var path = createDownloadFile(filename);
-                newFilename = path.toFile().getName();
-                downloadPaths.put(id, path);
-            } catch (IOException | IllegalArgumentException e) {
-                log.warn("Failed to create download in room {}", roomId, e);
-                chatInfoLabel.setText("Не удалось создать файл для загрузки.");
+    @Override
+    public void onFileProgress(String id, String filename, long written, long total) {
+        Platform.runLater(() -> {
+            if (!active) {
                 return;
             }
-            downloadRows.put(id, addTransferRow(incomingFilesPane, incomingFileRows, newFilename + " · 0 / " + total));
-            downloadTotals.put(id, total);
-            downloadWritten.put(id, 0);
-            downloadChunks.put(id, new HashSet<>());
-        }
-
-        var file = downloadPaths.get(id);
-        var row = downloadRows.get(id);
-        var chunks = downloadChunks.get(id);
-
-        chatHandle.decryptFileChunkAsync(context, file, index, total, payload.message(), payload.initializationVector())
-                .whenComplete((_, error) -> Platform.runLater(() -> {
-                    var written = downloadWritten.get(id);
-                    if (written == null) {
-                        return;
-                    }
-                    if (error != null) {
-                        chunks.remove(index);
-                        row.setText(filename + " · " + written + " / " + total + " · Ошибка загрузки");
-                        log.warn("Failed to receive file chunk in room {}", roomId, error);
-                        return;
-                    }
-                    written++;
-                    if (written == total) {
-                        downloadRows.remove(id);
-                        downloadTotals.remove(id);
-                        downloadWritten.remove(id);
-                        downloadChunks.remove(id);
-                        removeTransferRow(incomingFilesPane, incomingFileRows, row);
-                        if (active) {
-                            addFileMessage(file, payload.senderUsername(), payload.createdAt());
-                        }
-                        CompletableFuture.runAsync(() ->
-                                chatHandle.saveFileLocal(roomId, file, payload.senderUsername(), payload.createdAt()));
-                    } else {
-                        downloadWritten.put(id, written);
-                        row.setText(filename + " · " + written + " / " + total);
-                    }
-                }));
-    }
-
-    private void processCancelSendingFile(CancelSendingFilePayload payload) {
-        if (!active || !roomId.equals(payload.roomId()) || payload.accumulationHash() == null) {
-            return;
-        }
-        var id = HexFormat.of().formatHex(payload.accumulationHash());
-        cancelledDownloads.add(id);
-        var file = downloadPaths.remove(id);
-        var row = downloadRows.remove(id);
-        downloadTotals.remove(id);
-        downloadWritten.remove(id);
-        downloadChunks.remove(id);
-        if (row != null) {
-            removeTransferRow(incomingFilesPane, incomingFileRows, row);
-        }
-        if (file != null) {
-            try {
-                Files.deleteIfExists(file);
-            } catch (IOException e) {
-                log.warn("Failed to delete cancelled download in room {}", roomId, e);
+            var row = downloadRows.get(id);
+            if (row == null) {
+                row = addTransferRow(incomingFilesPane, incomingFileRows, filename + " · 0 / " + total);
+                downloadRows.put(id, row);
             }
-        }
+            row.setText(filename + " · " + written + " / " + total);
+        });
     }
 
-    private Path createDownloadFile(String filename) throws IOException {
-        var directory = Files.createDirectories(Path.of(System.getProperty("user.home"), "Downloads", "VoChat"));
-        return createUniqueFile(filename, directory);
-    }
-
-    private Path createUniqueFile(String filename, Path directory) throws IOException {
-        int extensionStart = filename.lastIndexOf('.');
-        var basename = extensionStart > 0 ? filename.substring(0, extensionStart) : filename;
-        var extension = extensionStart > 0 ? filename.substring(extensionStart) : "";
-
-        var counter = 0;
-        while (true) {
-            var uniqueFilename = counter == 0 ? filename : basename + "(" + counter + ")" + extension;
-            try {
-                return Files.createFile(directory.resolve(uniqueFilename));
-            } catch (FileAlreadyExistsException e) {
-                ++counter;
+    @Override
+    public void onFileError(String id, String filename, long written, long total) {
+        Platform.runLater(() -> {
+            if (!active) {
+                return;
             }
-        }
+            var row = downloadRows.get(id);
+            if (row == null) {
+                row = addTransferRow(incomingFilesPane, incomingFileRows, filename + " · 0 / " + total);
+                downloadRows.put(id, row);
+            }
+            row.setText(filename + " · " + written + " / " + total + " · Ошибка загрузки");
+        });
+    }
+
+    @Override
+    public void onFileCompleted(String id, Path file, String senderUsername, long createdAt) {
+        Platform.runLater(() -> {
+            var row = downloadRows.remove(id);
+            if (row != null) {
+                removeTransferRow(incomingFilesPane, incomingFileRows, row);
+            }
+            if (!active) {
+                return;
+            }
+            addFileMessage(file, senderUsername, createdAt);
+        });
+    }
+
+    @Override
+    public void onFileCancelled(String id) {
+        Platform.runLater(() -> {
+            var row = downloadRows.remove(id);
+            if (row != null) {
+                removeTransferRow(incomingFilesPane, incomingFileRows, row);
+            }
+        });
     }
 
     private Label addTransferRow(TitledPane pane, VBox rows, String status) {
@@ -751,44 +697,6 @@ public class ChatController {
         chatMessages.getChildren().add(row);
     }
 
-    private void processTextMessage(MessagePayload payload) {
-        var cipherText = payload.message();
-        boolean ownMessage = Objects.equals(payload.senderId(), application.getUserId());
-        if (ownMessage) {
-            Platform.runLater(() -> confirmDelivery(payload.createdAt()));
-        }
-        var direction = ownMessage ? "outgoing" : "incoming";
-        var context = cryptoContext;
-        log.info("ws[{}]: received {} MESSAGE, createdAt={}, cryptoReady={}",
-                roomId, direction, payload.createdAt(), context != null);
-        if (context == null) {
-            log.warn("ws[{}]: cannot decrypt MESSAGE before key exchange", roomId);
-            return;
-        }
-
-        context.decryptAsync(cipherText, payload.initializationVector()).whenComplete((decryptedBytes, error) -> {
-            if (error != null) {
-                log.error("ws[{}]: failed to decrypt {} MESSAGE, createdAt={}",
-                        roomId, direction, payload.createdAt(), error);
-            } else {
-                log.info("ws[{}]: decrypted {} MESSAGE, createdAt={}",
-                        roomId, direction, payload.createdAt());
-            }
-        }).thenAccept(decryptedBytes -> {
-            var decryptedMessage = new String(decryptedBytes, StandardCharsets.UTF_8);
-            chatHandle.saveDecryptedMessageLocal(roomId, decryptedMessage, payload.senderUsername(), payload.createdAt());
-
-            Platform.runLater(() -> {
-                if (!active) {
-                    return;
-                }
-                addTextMessage(convertToPrettyMessage(decryptedMessage, payload.senderUsername(), payload.createdAt()));
-                log.info("ws[{}]: displayed {} MESSAGE, createdAt={}",
-                        roomId, direction, payload.createdAt());
-            });
-        });
-    }
-
     private void processAcceptRoomPayload(UUID id, String powPartnerNumberString, String modString) {
         if (!roomId.equals(id)) {
             log.info("ws[{}]: skip accept room payload, because other room {}", roomId, id);
@@ -825,6 +733,10 @@ public class ChatController {
             throw new RuntimeException();
         }
         this.cryptoContext = new CryptoContext(this.config, encryptMode, paddingMode);
+        var messageHandler = application.getMessageHandler();
+        if (messageHandler != null) {
+            messageHandler.rememberContext(roomId, this.cryptoContext);
+        }
     }
 
     private String convertToPrettyMessage(String message, String username, Long createdAt) {

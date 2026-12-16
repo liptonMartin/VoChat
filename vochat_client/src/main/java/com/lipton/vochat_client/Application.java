@@ -6,12 +6,14 @@ import com.lipton.vochat_client.configs.ApplicationState;
 import com.lipton.vochat_client.controllers.*;
 import com.lipton.vochat_client.database.DbEngine;
 import com.lipton.vochat_client.handles.ChatHandle;
+import com.lipton.vochat_client.handles.MessageHandler;
 import com.lipton.vochat_client.handles.WsHandle;
 import com.lipton.vochat_client.views.FxmlView;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -33,6 +35,8 @@ public class Application extends javafx.application.Application {
 
     private DbEngine engine;
     private final WsHandle wsHandle = new WsHandle(this.wsClient);
+    @Getter
+    private MessageHandler messageHandler;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -65,6 +69,7 @@ public class Application extends javafx.application.Application {
 
     private void finishLogout() {
         wsHandle.stop();
+        messageHandler = null;
         try {
             closeEngine();
         } catch (SQLException e) {
@@ -105,6 +110,8 @@ public class Application extends javafx.application.Application {
     }
 
     public void startWs() {
+        messageHandler = new MessageHandler(this, client, getConnection());
+        messageHandler.start();
         wsHandle.start(getToken());
     }
 
